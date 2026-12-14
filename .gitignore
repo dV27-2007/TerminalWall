@@ -1,0 +1,31 @@
+# Build and local runtime outputs
+.build/
+build/
+dist/
+outputs/
+work/
+*.app/
+*.saver/
+*.dSYM/
+*.log
+*.log.*
+*.ansi
+*.sock
+*.pid
+.DS_Store
+__pycache__/
+*.pyc
+# User configurations / snapshots belong outside source
+applied.json
+previous-applied.json
+collector-applied.json
+btop.json
+docker.json
+widgets.json
+health.json
+
+# Local distribution archives and capture outputs
+*.dmg
+*.zip
+*.iconset/
+release-media/

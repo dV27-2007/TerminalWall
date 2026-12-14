@@ -1,0 +1,250 @@
+{
+  "commandsApproved" : true,
+  "desktop" : {
+    "bottom" : 0.075,
+    "clockCenter" : 0.5,
+    "clockSize" : 46,
+    "clockTop" : 0.065,
+    "clockWidth" : 0.17,
+    "dateFormat" : "dd MMMM yyyy",
+    "dayFormat" : "EEEE",
+    "dockerRows" : 8,
+    "dockerSeconds" : 20,
+    "locale" : "en_GB",
+    "maxFont" : 16,
+    "pageSeconds" : 20,
+    "panelArguments" : [
+
+    ],
+    "panelExecutable" : "",
+    "panelProvider" : "docker",
+    "panelTitle" : "Custom panel",
+    "showBtop" : false,
+    "showClock" : true,
+    "showDocker" : false,
+    "showHost" : false,
+    "timeFormat" : "HH:mm",
+    "title" : "terminalwall / system monitor",
+    "top" : 0.065,
+    "width" : 0.38,
+    "x" : 0.025
+  },
+  "docker" : {
+    "autoDiscover" : true,
+    "excludeContainers" : [
+
+    ],
+    "hideContainerNames" : false,
+    "includeContexts" : [
+
+    ],
+    "sockets" : [
+
+    ]
+  },
+  "lock" : {
+    "allowCustomTerminal" : false,
+    "bottom" : 0.19,
+    "dockerRows" : 6,
+    "dockerSeconds" : 10,
+    "maxFont" : 28,
+    "pageSeconds" : 12,
+    "showBtop" : false,
+    "showDocker" : false,
+    "showTitle" : true,
+    "stretch" : 1.18,
+    "title" : "terminalwall / system monitor",
+    "top" : 0.28,
+    "width" : 0.92
+  },
+  "schemaVersion" : 3,
+  "terminal" : {
+    "arguments" : [
+
+    ],
+    "columns" : 84,
+    "executable" : "",
+    "label" : "Terminal",
+    "provider" : "btop",
+    "refreshSeconds" : 1,
+    "rows" : 28
+  },
+  "theme" : {
+    "accent" : "#74C29D",
+    "background" : "#141414",
+    "boldFont" : "Menlo-Bold",
+    "font" : "Menlo-Regular",
+    "foreground" : "#D5D5D5",
+    "muted" : "#848A86"
+  },
+  "widgets" : [
+    {
+      "alignment" : "left",
+      "approved" : false,
+      "arguments" : [
+
+      ],
+      "background" : "#141414",
+      "borderColor" : "#74C29D",
+      "borderWidth" : 1,
+      "columns" : 84,
+      "cornerRadius" : 12,
+      "desktop" : true,
+      "enabled" : true,
+      "executable" : "",
+      "font" : "Menlo-Regular",
+      "fontSize" : 22,
+      "foreground" : "#D5D5D5",
+      "format" : "HH:mm:ss",
+      "frame" : {
+        "height" : 0.26,
+        "width" : 0.49,
+        "x" : 0.06,
+        "y" : 0.13
+      },
+      "id" : "starter-heading",
+      "kind" : "text",
+      "lock" : false,
+      "lockFrame" : {
+        "height" : 0.35,
+        "width" : 0.8,
+        "x" : 0.1,
+        "y" : 0.3
+      },
+      "name" : "Welcome",
+      "opacity" : 1,
+      "outputLimit" : 65536,
+      "padding" : 16,
+      "refreshSeconds" : 5,
+      "rows" : 28,
+      "text" : "YOUR DESKTOP. YOUR TOOLS.\n\nBuild a workspace that stays in view.\nAdd a widget to make it yours.",
+      "timeoutSeconds" : 3
+    },
+    {
+      "alignment" : "center",
+      "approved" : false,
+      "arguments" : [
+
+      ],
+      "background" : "#141414",
+      "borderColor" : "#74C29D",
+      "borderWidth" : 0,
+      "columns" : 84,
+      "cornerRadius" : 0,
+      "desktop" : true,
+      "enabled" : true,
+      "executable" : "",
+      "font" : "Menlo-Regular",
+      "fontSize" : 46,
+      "foreground" : "#D5D5D5",
+      "format" : "HH:mm:ss",
+      "frame" : {
+        "height" : 0.15,
+        "width" : 0.29,
+        "x" : 0.65,
+        "y" : 0.13
+      },
+      "id" : "starter-clock",
+      "kind" : "clock",
+      "lock" : false,
+      "lockFrame" : {
+        "height" : 0.35,
+        "width" : 0.8,
+        "x" : 0.1,
+        "y" : 0.3
+      },
+      "name" : "Local time",
+      "opacity" : 1,
+      "outputLimit" : 65536,
+      "padding" : 8,
+      "refreshSeconds" : 1,
+      "rows" : 28,
+      "text" : "Hello, desktop",
+      "timeoutSeconds" : 3
+    },
+    {
+      "alignment" : "center",
+      "approved" : false,
+      "arguments" : [
+
+      ],
+      "background" : "#141414",
+      "borderColor" : "#74C29D",
+      "borderWidth" : 0,
+      "columns" : 84,
+      "cornerRadius" : 0,
+      "desktop" : true,
+      "enabled" : true,
+      "executable" : "",
+      "font" : "Menlo-Regular",
+      "fontSize" : 16,
+      "foreground" : "#D5D5D5",
+      "format" : "EEEE, dd MMMM yyyy",
+      "frame" : {
+        "height" : 0.1,
+        "width" : 0.29,
+        "x" : 0.65,
+        "y" : 0.3
+      },
+      "id" : "starter-date",
+      "kind" : "date",
+      "lock" : false,
+      "lockFrame" : {
+        "height" : 0.35,
+        "width" : 0.8,
+        "x" : 0.1,
+        "y" : 0.3
+      },
+      "name" : "Date",
+      "opacity" : 1,
+      "outputLimit" : 65536,
+      "padding" : 8,
+      "refreshSeconds" : 5,
+      "rows" : 28,
+      "text" : "Hello, desktop",
+      "timeoutSeconds" : 3
+    },
+    {
+      "alignment" : "left",
+      "approved" : false,
+      "arguments" : [
+
+      ],
+      "background" : "#141414",
+      "borderColor" : "#74C29D",
+      "borderWidth" : 1,
+      "columns" : 84,
+      "cornerRadius" : 12,
+      "desktop" : true,
+      "enabled" : true,
+      "executable" : "",
+      "font" : "Menlo-Regular",
+      "fontSize" : 16,
+      "foreground" : "#D5D5D5",
+      "format" : "HH:mm:ss",
+      "frame" : {
+        "height" : 0.23,
+        "width" : 0.49,
+        "x" : 0.06,
+        "y" : 0.48
+      },
+      "id" : "starter-metrics",
+      "kind" : "metrics",
+      "lock" : false,
+      "lockFrame" : {
+        "height" : 0.35,
+        "width" : 0.8,
+        "x" : 0.1,
+        "y" : 0.3
+      },
+      "name" : "System metrics",
+      "opacity" : 1,
+      "outputLimit" : 65536,
+      "padding" : 16,
+      "refreshSeconds" : 5,
+      "rows" : 28,
+      "text" : "Hello, desktop",
+      "timeoutSeconds" : 3
+    }
+  ]
+}

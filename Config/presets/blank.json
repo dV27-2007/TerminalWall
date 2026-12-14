@@ -1,0 +1,69 @@
+{
+  "desktop": {
+    "bottom": 0.075,
+    "clockCenter": 0.5,
+    "clockSize": 46,
+    "clockTop": 0.065,
+    "clockWidth": 0.17,
+    "dateFormat": "dd MMMM yyyy",
+    "dayFormat": "EEEE",
+    "dockerRows": 8,
+    "dockerSeconds": 20,
+    "locale": "en_GB",
+    "maxFont": 16,
+    "pageSeconds": 20,
+    "showBtop": false,
+    "showClock": true,
+    "showDocker": false,
+    "showHost": false,
+    "timeFormat": "HH:mm",
+    "title": "TerminalWall",
+    "top": 0.065,
+    "width": 0.38,
+    "x": 0.025,
+    "panelProvider": "docker",
+    "panelExecutable": "",
+    "panelArguments": [],
+    "panelTitle": "Custom panel"
+  },
+  "docker": {
+    "autoDiscover": true,
+    "excludeContainers": [],
+    "hideContainerNames": false,
+    "includeContexts": [],
+    "sockets": []
+  },
+  "lock": {
+    "bottom": 0.19,
+    "dockerRows": 6,
+    "dockerSeconds": 10,
+    "maxFont": 28,
+    "pageSeconds": 12,
+    "showBtop": false,
+    "showDocker": false,
+    "showTitle": true,
+    "stretch": 1.18,
+    "title": "terminalwall / system monitor",
+    "top": 0.28,
+    "width": 0.92,
+    "allowCustomTerminal": false
+  },
+  "terminal": {
+    "columns": 84,
+    "refreshSeconds": 1,
+    "rows": 28,
+    "provider": "btop",
+    "executable": "",
+    "arguments": [],
+    "label": "Terminal"
+  },
+  "theme": {
+    "accent": "#74C29D",
+    "background": "#141414",
+    "boldFont": "Menlo-Bold",
+    "font": "Menlo-Regular",
+    "foreground": "#D5D5D5",
+    "muted": "#848A86"
+  },
+  "schemaVersion": 3
+}

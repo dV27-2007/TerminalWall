@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>TerminalWall v1</string>
+	<key>CFBundleExecutable</key>
+	<string>TerminalWallLock</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.local.terminalwall.v1.saver</string>
+	<key>CFBundleName</key>
+	<string>TerminalWall v1</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>104</string>
+	<key>NSPrincipalClass</key>
+	<string>TerminalWallLockSaver</string>
+<key>TerminalWallVersion</key><string>1.0.0-rc.1</string>
+</dict>
+</plist>

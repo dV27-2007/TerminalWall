@@ -1,0 +1,479 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:terminalwall:configuration:3",
+  "title": "TerminalWall configuration v3",
+  "type": "object",
+  "required": [
+    "theme",
+    "terminal",
+    "desktop",
+    "lock",
+    "docker"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "commandsApproved": {
+      "type": "boolean"
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "accent": {
+          "type": "string"
+        },
+        "background": {
+          "type": "string"
+        },
+        "boldFont": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        },
+        "foreground": {
+          "type": "string"
+        },
+        "muted": {
+          "type": "string"
+        },
+        "ansiPalette": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "minItems": 16,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "accent",
+        "background",
+        "boldFont",
+        "font",
+        "foreground",
+        "muted"
+      ]
+    },
+    "terminal": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "number"
+        },
+        "refreshSeconds": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "executable": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "columns",
+        "refreshSeconds",
+        "rows"
+      ]
+    },
+    "desktop": {
+      "type": "object",
+      "properties": {
+        "bottom": {
+          "type": "number"
+        },
+        "clockCenter": {
+          "type": "number"
+        },
+        "clockSize": {
+          "type": "number"
+        },
+        "clockTop": {
+          "type": "number"
+        },
+        "clockWidth": {
+          "type": "number"
+        },
+        "dateFormat": {
+          "type": "string"
+        },
+        "dayFormat": {
+          "type": "string"
+        },
+        "dockerRows": {
+          "type": "number"
+        },
+        "dockerSeconds": {
+          "type": "number"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "maxFont": {
+          "type": "number"
+        },
+        "pageSeconds": {
+          "type": "number"
+        },
+        "showBtop": {
+          "type": "boolean"
+        },
+        "showClock": {
+          "type": "boolean"
+        },
+        "showDocker": {
+          "type": "boolean"
+        },
+        "showHost": {
+          "type": "boolean"
+        },
+        "timeFormat": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "top": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "panelProvider": {
+          "type": "string"
+        },
+        "panelExecutable": {
+          "type": "string"
+        },
+        "panelArguments": {
+          "type": "array"
+        },
+        "panelTitle": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bottom",
+        "clockCenter",
+        "clockSize",
+        "clockTop",
+        "clockWidth",
+        "dateFormat",
+        "dayFormat",
+        "dockerRows",
+        "dockerSeconds",
+        "locale",
+        "maxFont",
+        "pageSeconds",
+        "showBtop",
+        "showClock",
+        "showDocker",
+        "showHost",
+        "timeFormat",
+        "title",
+        "top",
+        "width",
+        "x"
+      ]
+    },
+    "lock": {
+      "type": "object",
+      "properties": {
+        "bottom": {
+          "type": "number"
+        },
+        "dockerRows": {
+          "type": "number"
+        },
+        "dockerSeconds": {
+          "type": "number"
+        },
+        "maxFont": {
+          "type": "number"
+        },
+        "pageSeconds": {
+          "type": "number"
+        },
+        "showBtop": {
+          "type": "boolean"
+        },
+        "showDocker": {
+          "type": "boolean"
+        },
+        "showTitle": {
+          "type": "boolean"
+        },
+        "stretch": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        },
+        "top": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "allowCustomTerminal": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bottom",
+        "dockerRows",
+        "dockerSeconds",
+        "maxFont",
+        "pageSeconds",
+        "showBtop",
+        "showDocker",
+        "showTitle",
+        "stretch",
+        "title",
+        "top",
+        "width"
+      ]
+    },
+    "docker": {
+      "type": "object",
+      "properties": {
+        "autoDiscover": {
+          "type": "boolean"
+        },
+        "excludeContainers": {
+          "type": "array"
+        },
+        "hideContainerNames": {
+          "type": "boolean"
+        },
+        "includeContexts": {
+          "type": "array"
+        },
+        "sockets": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "autoDiscover",
+        "excludeContainers",
+        "hideContainerNames",
+        "includeContexts",
+        "sockets"
+      ]
+    },
+    "widgets": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "font": {
+            "type": "string"
+          },
+          "foreground": {
+            "type": "string"
+          },
+          "background": {
+            "type": "string"
+          },
+          "alignment": {
+            "type": "string"
+          },
+          "borderColor": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "executable": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "desktop": {
+            "type": "boolean"
+          },
+          "lock": {
+            "type": "boolean"
+          },
+          "approved": {
+            "type": "boolean"
+          },
+          "fontSize": {
+            "type": "number"
+          },
+          "opacity": {
+            "type": "number"
+          },
+          "padding": {
+            "type": "number"
+          },
+          "refreshSeconds": {
+            "type": "number"
+          },
+          "borderWidth": {
+            "type": "number"
+          },
+          "cornerRadius": {
+            "type": "number"
+          },
+          "timeoutSeconds": {
+            "type": "number"
+          },
+          "outputLimit": {
+            "type": "number"
+          },
+          "columns": {
+            "type": "number"
+          },
+          "rows": {
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "terminal",
+              "command",
+              "text",
+              "clock",
+              "date",
+              "metrics",
+              "docker"
+            ]
+          },
+          "frame": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0.03,
+                "maximum": 1
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0.03,
+                "maximum": 1
+              }
+            }
+          },
+          "lockFrame": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0.03,
+                "maximum": 1
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0.03,
+                "maximum": 1
+              }
+            }
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "font",
+          "foreground",
+          "background",
+          "alignment",
+          "borderColor",
+          "text",
+          "format",
+          "executable",
+          "enabled",
+          "desktop",
+          "lock",
+          "approved",
+          "fontSize",
+          "opacity",
+          "padding",
+          "refreshSeconds",
+          "borderWidth",
+          "cornerRadius",
+          "timeoutSeconds",
+          "outputLimit",
+          "columns",
+          "rows",
+          "kind",
+          "frame",
+          "lockFrame",
+          "arguments"
+        ]
+      },
+      "maxItems": 64
+    }
+  }
+}

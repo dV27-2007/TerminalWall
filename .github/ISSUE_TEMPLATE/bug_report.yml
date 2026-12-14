@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a reproducible TerminalWall problem
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and reproduction steps
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: TerminalWall version, macOS version and architecture
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics and observed results
+      description: Never include raw snapshots, command output, private paths or container names. State whether each widget is enabled.

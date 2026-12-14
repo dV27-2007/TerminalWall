@@ -1,0 +1,107 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+ROOT="$HOME/Library/Application Support/TerminalWall/v1"
+SHARED="/Users/Shared/TerminalWall-v1-$(id -u)"
+DOMAIN="gui/$(id -u)"; PREFIX=com.local.terminalwall.v1
+APP="$ROOT/TerminalWall Lock v1.app"; BIN="$APP/Contents/MacOS/lock-agent-bin"
+CONF="$SHARED/config.json"; LOCKMARK="$ROOT/lock-enabled"
+[[ $(uname -s) == Darwin && $(id -u) != 0 ]] || { echo 'Run on macOS as your normal user'; exit 1; }
+[[ -d "$ROOT" && -d "$SHARED" && ! -L "$SHARED" && $(stat -f %u "$SHARED") == $(id -u) && $(stat -f %Lp "$SHARED") == 700 ]] || { echo 'Missing installation or unsafe bridge'; exit 1; }
+source "$ROOT/services.sh"
+lock_pids(){ /bin/ps -ax -o uid= -o pid= -o command= | python3 -c 'import sys; uid,exe=sys.argv[1:]; print("\n".join(p[1] for p in (line.strip().split(None,2) for line in sys.stdin) if len(p)==3 and p[0]==uid and p[2]==exe+" --apply"))' "$(id -u)" "$BIN"; }
+stop_lock(){ local p i; for p in $(lock_pids); do kill -TERM "$p" 2>/dev/null || true; done; for i in 1 2 3 4 5; do [[ -n "$(lock_pids)" ]] || return 0; sleep 1; done; echo "Lock app still appears to be running; quit it in Activity Monitor" >&2; return 1; }
+stop_services(){ stop_service desktop; stop_service collector; for exe in /opt/homebrew/bin/tmux /usr/local/bin/tmux /usr/bin/tmux; do if [[ -x "$exe" ]]; then "$exe" -S "$SHARED/desktop.sock" kill-server 2>/dev/null || true; break; fi; done; }
+start_services(){ start_service desktop || return 1; start_service collector || return 1; }
+restart_services(){
+  if [[ -f "$LOCKMARK" ]]; then restart_service collector || return 1; fi
+  restart_service desktop
+}
+validate(){ "$ROOT/config-tool" validate "$CONF"; }
+check_dependencies(){
+  python3 - "$CONF" "$LOCKMARK" <<'PYDEP'
+import json,os,sys
+c=json.load(open(sys.argv[1])); t=c['terminal']; d=c['desktop']; l=c['lock']; installed=os.path.isfile(sys.argv[2]); custom=t.get('provider')=='command'
+def exists(p): return os.path.isfile(os.path.expanduser(p)) and os.access(os.path.expanduser(p),os.X_OK)
+def tool(n): return any(exists(p+'/'+n) for p in ['/opt/homebrew/bin','/usr/local/bin','/usr/bin'])
+needed=d['showBtop'] or (installed and l['showBtop'] and (not custom or l.get('allowCustomTerminal') is True))
+if needed and not tool('tmux'): sys.exit('Install tmux or disable the terminal widget before applying.')
+if needed and custom and not exists(t.get('executable','')): sys.exit('Terminal executable not found: '+t.get('executable',''))
+if needed and not custom and not tool('btop'): sys.exit('Install btop, choose a custom source, or disable the terminal widget.')
+if d['showDocker'] and d.get('panelProvider')=='command' and not exists(d.get('panelExecutable','')): sys.exit('Panel executable not found: '+d.get('panelExecutable',''))
+PYDEP
+}
+apply_settings(){
+  local guard="$ROOT/.apply-lock" backup="$ROOT/last-applied.json"
+  if ! mkdir "$guard" 2>/dev/null; then echo "Another apply is running (if stale, remove $guard after checking)" >&2; return 1; fi
+  trap 'rmdir "$ROOT/.apply-lock" 2>/dev/null || true' EXIT
+  validate || return 1
+  check_dependencies || return 1
+  python3 "$ROOT/runtime-config.py" "$ROOT" "$CONF" || return 1
+  "$ROOT/config-tool" apply "$SHARED" || return 1
+  cp "$CONF" "$backup"
+  echo 'Configuration applied atomically. Running desktop, collector and saver hot reload within one second.'
+  return 0
+}
+edit(){ python3 "$ROOT/configure.py" "$ROOT" "$CONF" "$@"; }
+menu(){
+  local choice value
+  while true; do
+    printf '\nTerminalWall %s — Control Center\n' "$(cat "$ROOT/VERSION" 2>/dev/null || echo v1)"
+    printf '  1  Presets (apply immediately)\n  2  Edit all preferences\n  3  Main terminal source\n  4  Secondary panel source\n  5  Apply saved settings\n  6  Start monitoring\n  7  Stop monitoring\n  8  Status / diagnostics\n  9  Open settings folder\n  10 Lock controls\n  0  Exit\n'
+    read -r -p 'Choice: ' choice || return 0
+    case "$choice" in
+      1) read -r -p 'classic / wide / amber / minimal / privacy / blank: ' value; "$ROOT/terminalwall" preset "$value" --apply || true ;;
+      2) "$ROOT/terminalwall" configure || true; read -r -p 'Apply now? [y/N] ' value; [[ $value != [yY] ]] || "$ROOT/terminalwall" apply || true ;;
+      3|4) local command='source'; [[ $choice != 4 ]] || command='panel'; read -r -p 'btop/docker (as appropriate), off, or command: ' value
+          if [[ $value == command ]]; then local exe; read -r -p 'Absolute executable path: ' exe; echo 'For arguments use CLI or JSON editor.'; "$ROOT/terminalwall" "$command" command "$exe" --apply || true
+          else "$ROOT/terminalwall" "$command" "$value" --apply || true; fi ;;
+      5) "$ROOT/terminalwall" apply || true ;;
+      6) "$ROOT/terminalwall" start || true ;;
+      7) "$ROOT/terminalwall" stop || true ;;
+      8) "$ROOT/terminalwall" status || true ;;
+      9) open "$ROOT" ;;
+      10) read -r -p 'Experimental lock: start / stop / log: ' value; case "$value" in start|stop|log) "$ROOT/terminalwall" "lock-$value" || true;; esac ;;
+      0|q|quit) return 0 ;;
+      *) echo 'Unknown choice' ;;
+    esac
+  done
+}
+case "${1:-help}" in
+  config) open -t "$CONF" ;;
+  btop-config) open -t "$ROOT/btop.conf" ;;
+  folder) open "$ROOT" ;;
+  validate) validate ;;
+  menu) open "$ROOT/TerminalWall.app" ;;
+  tui) menu ;;
+  set|preset|configure|source|panel)
+    # --apply is reserved as the final CLI option; literal command arguments can be set in JSON.
+    if [[ ${!#} == --apply ]]; then args=("$@"); unset 'args[${#args[@]}-1]'; edit "${args[@]}"; apply_settings
+    else edit "$@"; echo 'Run terminalwall apply to activate any saved changes (or use --apply).'; fi ;;
+  apply) apply_settings ;;
+  start) validate; check_dependencies; start_services ;;
+  stop) stop_lock; stop_services; echo 'Stopped. Login items and LaunchAgent plists retained for next login.' ;;
+  lock-start) [[ -f "$LOCKMARK" ]] || { echo 'Lock add-on is not installed'; exit 1; }; validate; open "$APP"; echo 'Experimental Lock app started. Check lock-log before locking.' ;;
+  lock-stop) stop_lock; echo 'Lock app stop requested. Remove it from Login Items to prevent next-login restart.' ;;
+  logs) for x in desktop collector; do echo "--- $x ---"; [[ ! -f "$ROOT/$x.log" ]] || tail -n 25 "$ROOT/$x.log"; done ;;
+  lock-log) if [[ -f "$ROOT/lock-app.log" ]]; then tail -n 40 "$ROOT/lock-app.log"; else echo 'No lock app log yet'; fi ;;
+  status) echo "TerminalWall $(cat "$ROOT/VERSION" 2>/dev/null || echo v1)"; echo "Config: $CONF"; for x in desktop collector; do echo "--- $x ---"; launchctl print "$DOMAIN/$PREFIX.$x" 2>/dev/null | grep -E 'state =|pid =|last exit code' || echo 'not loaded'; done; echo '--- Lock app ---'; pids=$(lock_pids); echo "${pids:-not running}"; if [[ -f "$ROOT/lock-app.log" ]]; then tail -n 12 "$ROOT/lock-app.log"; fi ;;
+  help|--help|-h) cat <<'HELP'
+TerminalWall v1 — controls
+  config / btop-config / folder    Open settings or install folder
+  menu                            Interactive control center
+  configure                       Guided terminal editor
+  validate                        Validate JSON
+  set KEY JSON_VALUE              Edit e.g. desktop.width 0.42
+  preset NAME                     classic | wide | amber | minimal | privacy | blank
+  source btop|off|command PATH [ARGS...]  Replace main terminal
+  panel docker|off|command PATH [ARGS...] Replace secondary panel
+  Append --apply to set/preset/source/panel to apply immediately
+  apply                           Validate and hot reload without desktop restart
+  start / stop / status / logs    Runtime controls
+  lock-start / lock-stop          Experimental automatic lock animation
+  lock-log                        Show recent lock diagnostics
+HELP
+  ;;
+  *) echo 'Unknown command. See terminalwall help.' >&2; exit 2 ;;
+esac
