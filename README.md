@@ -5,7 +5,7 @@
 
 Keep a clock, notes, system metrics, a terminal dashboard or your own scripts visible without opening another window. Arrange them in a native visual editor, choose what belongs on the desktop or Lock Screen, and apply changes live.
 
-**1.0.0-rc.1 is a release candidate.** The prepared downloads are ad hoc signed, not Developer ID signed or Apple notarized. This repository has not been published yet. [Distribution and compatibility](docs/DISTRIBUTION.md) explains the exact test scope and remaining release gates.
+**1.0.0-rc.1 is a release candidate.** The prepared downloads are ad hoc signed, not Developer ID signed or Apple notarized. [Download TerminalWall](https://github.com/dV27-2007/TerminalWall/releases). [Distribution and compatibility](docs/DISTRIBUTION.md) explains the exact test scope and remaining release gates.
 
 ![Native widget editor, dark appearance](docs/media/editor-dark.png)
 
