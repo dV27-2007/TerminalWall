@@ -7,6 +7,17 @@ Keep a clock, notes, system metrics, a terminal dashboard or your own scripts vi
 
 **1.0.0-rc.1 is a release candidate.** The prepared downloads are ad hoc signed, not Developer ID signed or Apple notarized. [Download TerminalWall](https://github.com/dV27-2007/TerminalWall/releases). [Distribution and compatibility](docs/DISTRIBUTION.md) explains the exact test scope and remaining release gates.
 
+## Live macOS Lock Screen
+
+Real-time terminal dashboards directly on the native macOS Lock Screen.
+
+![TerminalWall native Lock Screen](docs/media/lock-screen.png)
+
+*Live system monitoring with btop, optional Docker monitoring,
+and native macOS authentication.*
+
+## Native Widget Editor
+
 ![Native widget editor, dark appearance](docs/media/editor-dark.png)
 
 <details><summary>Light appearance and editing demonstration</summary>
