@@ -12,19 +12,24 @@ final class TerminalSession {
         let result=CommandRunner.run(bin,["-S",socket.path,"-f",resources.appendingPathComponent("tmux.conf").path]+args,timeout:2,limit:512000,cleanupDescendants:false)
         return result.succeeded ? result.text:nil
     }
-    func sample(executable:String,arguments:[String],columns:Int,rows:Int)->CommandResult {
-        let newKey="\(executable)|\(arguments)|\(columns)|\(rows)"
+    func keepAlive() {
+        let lease=directory.appendingPathComponent("lease")
+        if FileManager.default.fileExists(atPath:lease.path) {renewRequest(lease)}
+    }
+    func sample(executable:String,arguments:[String],columns:Int,rows:Int,workingDirectory:String?=nil)->CommandResult {
+        let newKey="\(workingDirectory ?? "")|\(executable)|\(arguments)|\(columns)|\(rows)"
         if key != newKey {stop();key=newKey}
         guard FileManager.default.isExecutableFile(atPath:executable),findExecutable("tmux") != nil else {return CommandResult(text:"",state:"Install tmux and select an executable",succeeded:false)}
         do {try privateDirectory(directory,create:true)} catch {return CommandResult(text:"",state:"Unsafe terminal directory",succeeded:false)}
-        let lease=directory.appendingPathComponent("lease");try? atomicPrivateWrite(Data("live".utf8),to:lease,durable:false)
+        let lease=directory.appendingPathComponent("lease");renewRequest(lease)
         let capture=["capture-pane","-e","-p","-N","-t","widget:0.0"]
         var raw=tmux(capture)
         if raw == nil && Date().timeIntervalSince(lastAttempt)>2 {
             lastAttempt=Date()
             let argv=["/bin/sh",resources.appendingPathComponent("watchdog.sh").path,lease.path,resources.appendingPathComponent("btop-config").path,executable]+arguments
             // tmux accepts a shell command string. Quote every argument; never pass raw joined argv.
-            _=tmux(["new-session","-d","-s","widget","-x","\(columns)","-y","\(rows)",argv.map(shellQuote).joined(separator:" ")])
+            let cwd=workingDirectory.map{["-c",$0]} ?? []
+            _=tmux(["new-session","-d","-s","widget","-x","\(columns)","-y","\(rows)"]+cwd+[argv.map(shellQuote).joined(separator:" ")])
             raw=tmux(capture)
         }
         guard let raw=raw,raw.utf8.count<=512000,!raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return CommandResult(text:"",state:"Terminal starting or exited",succeeded:false)}
@@ -32,11 +37,4 @@ final class TerminalSession {
     }
     func stop() {if FileManager.default.fileExists(atPath:directory.path) {_=tmux(["kill-server"]);try? FileManager.default.removeItem(at:directory);try? FileManager.default.removeItem(at:terminalSocket(for:directory).deletingLastPathComponent())};lastAttempt = .distantPast}
     deinit {stop()}
-}
-struct MetricSampler {
-    static func sample()->String {
-        let p=ProcessInfo.processInfo
-        var load=[Double](repeating:0,count:3);getloadavg(&load,3)
-        return String(format:"Load %.2f  %.2f  %.2f\nMemory %.1f GiB · %d CPUs\nUptime %.0f minutes",load[0],load[1],load[2],Double(p.physicalMemory)/1073741824,p.activeProcessorCount,p.systemUptime/60)
-    }
 }

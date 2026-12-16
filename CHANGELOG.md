@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0-rc.3 — 2026-12-16
+
+- Edit Classic and earlier configurations directly with the shared editor. Keep all 19 preset files intact.
+- Add a contextual widget chooser, four native system readings, nine adjustable templates, working directories and approved command and PTY trials.
+- Reuse unchanged snapshots and ANSI lines and redraw changed regions. Preserve the menu bar, optional Lock app and existing provider choices.
+- Bound isolated QA runs and track test process identities for recovery.
+
+## 1.0.0-rc.2 — 2026-12-15
+
+- Native menu bar agent, background login, persistent desktop switch, editor focus and close/reopen without a Dock transition.
+- Twelve new layouts, adaptive typography, live analogue clocks and Gregorian calendars. The seven existing presets stay available.
+- Filterable Desktop and Lock Screen previews, dependency hints, Apply Preset, Edit a Copy and private named presets with recovery copies.
+- Preserve saved drafts separately from applied settings, custom preset files and launch-at-login opt-outs during upgrades.
+- Added native lifecycle, safe preview, scaling, import, restoration, saver transitions and process cleanup coverage.
+
 ## 1.0.0-rc.1 — 2026-12-15
 
 - Native Welcome guide, dependency-free Starter preset, clearer saved/applied state, empty states and accessible editor feedback.

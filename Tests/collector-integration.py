@@ -1,5 +1,8 @@
 import os, pathlib, json, subprocess, time, signal, shutil
 import sys, tempfile
+import signal as lifecycle_signal
+def cancel_test(*_):raise InterruptedError("Integration test interrupted")
+for sig in (lifecycle_signal.SIGTERM,lifecycle_signal.SIGHUP):lifecycle_signal.signal(sig,cancel_test)
 src=pathlib.Path(__file__).resolve().parents[1]
 build=pathlib.Path(sys.argv[1]).resolve()
 container=tempfile.TemporaryDirectory(prefix='tw-collector-integration-')
@@ -31,7 +34,10 @@ try:
  assert len(set(bt))>=4,report
  assert len(set(dk))>=3,report
  h=14695981039346656037
- for b in str(root/'tui-classic').encode():h=((h^b)*1099511628211)&((1<<64)-1)
+ # Match Foundation standardizedFileURL on the Darwin /tmp symlink.
+ namespace=str(root/'tui-classic')
+ if namespace.startswith('/private/tmp/'):namespace=namespace[len('/private'):]
+ for b in namespace.encode():h=((h^b)*1099511628211)&((1<<64)-1)
  sock=f'/private/tmp/tw-{os.getuid()}-{h:x}/s'
  server_pid=int(subprocess.check_output([(shutil.which('tmux') or '/opt/homebrew/bin/tmux'),'-S',sock,'display-message','-p','#{pid}'],text=True).strip())
  pane_pid=int(subprocess.check_output([(shutil.which('tmux') or '/opt/homebrew/bin/tmux'),'-S',sock,'list-panes','-t','widget:0.0','-F','#{pane_pid}'],text=True).strip())
@@ -52,6 +58,10 @@ try:
   assert not state or state.startswith('Z'),('provider leaked',pid,state)
  report['tmux_and_btop_exit_verified']=True
  report['command_updates']=True;report['identical_widget_providers_shared']=True;report['classic_session_cleaned_on_layout_change']=True
+ for w in conf['widgets']:w.update(executable='/bin/pwd',arguments=[],workingDirectory=str(root))
+ write(conf);sample(3);latest=json.loads((root/'widgets.json').read_text())['samples']
+ assert pathlib.Path(latest['command-1']['text'].strip()).resolve()==root.resolve()
+ report['working_directory']=True
  # Trust revocation is a new key and must never retain output as live.
  for w in conf['widgets']:w['approved']=False
  write(conf);sample(2);latest=json.loads((root/'widgets.json').read_text())['samples'];assert latest['command-1']['state']=='Command approval required';assert latest['command-1']['text']==''
@@ -59,7 +69,7 @@ try:
  conf['widgets']=[];write(conf);sample(2);assert p.poll() is None;report['empty_layout_no_dependencies']=True
  report['collector_ps']=subprocess.check_output(['/bin/ps','-p',str(p.pid),'-o','%cpu=,rss=,time='],text=True).strip()
 finally:
- p.terminate()
+ if p.poll() is None:p.terminate()
  try:p.wait(timeout=10)
  except subprocess.TimeoutExpired:p.kill();p.wait();report['forced_termination']=True
  log.close()

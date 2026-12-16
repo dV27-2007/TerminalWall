@@ -47,4 +47,4 @@ Animation cannot remain visible while a display is physically asleep. Screen Sav
 
 ## Acceptance matrix
 
-The owner confirmed beta.3 desktop, live Screen Saver, native Lock integration and management UI. rc.1 keeps that rendering/helper pipeline. New automated tests cover lifecycle and configuration; protected OS-host behavior across sleep, logout/login, reboot, Hot Corners and repeated locking still needs per-version manual acceptance. See QA-REPORT.md for exact provenance and outstanding checks.
+The owner confirmed beta.3 desktop, live Screen Saver, native Lock integration and management UI. rc.2 keeps the separate optional activation helper and adds side-only date fields in its new layouts. New automated tests cover lifecycle and configuration; protected OS-host behavior across sleep, logout/login, reboot, Hot Corners and repeated locking still needs per-version manual acceptance. See QA-REPORT.md for exact provenance and outstanding checks.

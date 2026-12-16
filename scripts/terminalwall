@@ -51,7 +51,7 @@ menu(){
     printf '  1  Presets (apply immediately)\n  2  Edit all preferences\n  3  Main terminal source\n  4  Secondary panel source\n  5  Apply saved settings\n  6  Start monitoring\n  7  Stop monitoring\n  8  Status / diagnostics\n  9  Open settings folder\n  10 Lock controls\n  0  Exit\n'
     read -r -p 'Choice: ' choice || return 0
     case "$choice" in
-      1) read -r -p 'classic / wide / amber / minimal / privacy / blank: ' value; "$ROOT/terminalwall" preset "$value" --apply || true ;;
+      1) read -r -p 'Preset name (see presets/): ' value; "$ROOT/terminalwall" preset "$value" --apply || true ;;
       2) "$ROOT/terminalwall" configure || true; read -r -p 'Apply now? [y/N] ' value; [[ $value != [yY] ]] || "$ROOT/terminalwall" apply || true ;;
       3|4) local command='source'; [[ $choice != 4 ]] || command='panel'; read -r -p 'btop/docker (as appropriate), off, or command: ' value
           if [[ $value == command ]]; then local exe; read -r -p 'Absolute executable path: ' exe; echo 'For arguments use CLI or JSON editor.'; "$ROOT/terminalwall" "$command" command "$exe" --apply || true
@@ -93,7 +93,7 @@ TerminalWall v1 — controls
   configure                       Guided terminal editor
   validate                        Validate JSON
   set KEY JSON_VALUE              Edit e.g. desktop.width 0.42
-  preset NAME                     classic | wide | amber | minimal | privacy | blank
+  preset NAME                     built-in JSON filename without extension (see presets/)
   source btop|off|command PATH [ARGS...]  Replace main terminal
   panel docker|off|command PATH [ARGS...] Replace secondary panel
   Append --apply to set/preset/source/panel to apply immediately

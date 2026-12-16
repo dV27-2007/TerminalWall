@@ -1,6 +1,6 @@
 # Practical widget recipes
 
-Start in Editor → Add Widget. Paths below are examples: choose the executable actually installed on your Mac. Importing a recipe never authorizes execution. Keep Lock Screen visibility off until you have reviewed its output.
+Start in Editor → Add Widget. The table shows the stored argument lists. In Advanced mode enter one item per row. In Simple mode try `git status --short` with a repository selected under Working directory. For additional templates see [Customization](CUSTOMIZATION.md). For paths, choose the executable actually installed on your Mac. Importing a recipe never authorizes execution. Keep Lock Screen visibility off until you have reviewed its output.
 
 | Recipe | Type | Executable / arguments | Notes |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Start in Editor → Add Widget. Paths below are examples: choose the executable 
 | Metrics | System metrics | No executable | Load averages, installed memory capacity, CPU count and uptime. |
 | Notes | Static text | Your text | No dependency; can be styled and exported as a preset. |
 
-Arguments are a JSON string array, not a shell command line. For example `["--label", "a value with spaces"]` passes two literal arguments. Shell substitutions, pipes and redirects have no special meaning unless you explicitly select a shell executable and approve it. Prefer executable scripts and explicit arguments over shell command strings.
+The exported file stores arguments as a JSON array. For example `["--label", "a value with spaces"]` passes two literal arguments. Shell substitutions, pipes and redirects have no special meaning unless you explicitly select a shell executable and approve it. Prefer executable scripts and explicit arguments over shell command strings.
 
 Programs execute as your user and can access files/network. Timeouts and output bounds limit execution, not privileges. Do not approve a program merely because it appeared in an imported preset. Disabled widgets need no dependencies.
 

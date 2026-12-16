@@ -9,14 +9,21 @@ struct LayoutRect: Codable, Equatable {
     var valid: Bool { [x,y,width,height].allSatisfy(\.isFinite) && x>=0 && y>=0 && width>=0.03 && height>=0.03 && x+width<=1.000001 && y+height<=1.000001 }
 }
 enum WidgetKind: String, Codable, CaseIterable {
-    case terminal, command, text, clock, date, metrics, docker
-    var title:String {switch self {case .terminal:return "Terminal / TUI";case .command:return "Command output";case .text:return "Static text";case .clock:return "Clock";case .date:return "Date";case .metrics:return "System metrics";case .docker:return "Docker"}}
-    var symbol:String {switch self {case .terminal:return "terminal";case .command:return "text.alignleft";case .text:return "textformat";case .clock:return "clock";case .date:return "calendar";case .metrics:return "gauge.with.dots.needle.33percent";case .docker:return "shippingbox"}}
-    var summary:String {switch self {case .terminal:return "A live PTY for btop, htop and your own terminal apps. Requires tmux.";case .command:return "Run an approved executable with literal arguments at an interval.";case .text:return "Your notes, headings or reminders. No external dependency.";case .clock:return "A live clock with your own time format.";case .date:return "A date formatted for your locale.";case .metrics:return "Local load averages, memory capacity, CPU count and uptime.";case .docker:return "Monitor local Docker engines and Colima profiles."}}
+    case terminal, command, text, clock, date, metrics, docker, cpu, memory, disk, battery
+    var title:String {switch self {case .cpu:return "CPU Usage";case .memory:return "Memory Usage";case .disk:return "Disk Usage";case .battery:return "Battery";case .terminal:return "Terminal / TUI";case .command:return "Command output";case .text:return "Static text";case .clock:return "Clock";case .date:return "Date";case .metrics:return "System metrics";case .docker:return "Docker"}}
+    var symbol:String {switch self {case .cpu:return "cpu";case .memory:return "memorychip";case .disk:return "internaldrive";case .battery:return "battery.100";case .terminal:return "terminal";case .command:return "text.alignleft";case .text:return "textformat";case .clock:return "clock";case .date:return "calendar";case .metrics:return "gauge.with.dots.needle.33percent";case .docker:return "shippingbox"}}
+    var summary:String {switch self {case .cpu:return "Busy time across all CPU cores.";case .memory:return "App, wired and compressed memory.";case .disk:return "Used and total capacity on the home volume.";case .battery:return "Current charge and power source.";case .terminal:return "A live PTY for btop, htop and your own terminal apps. Requires tmux.";case .command:return "Run an approved executable with literal arguments at an interval.";case .text:return "Your notes, headings or reminders. No external dependency.";case .clock:return "A live clock with your own time format.";case .date:return "A date formatted for your locale.";case .metrics:return "Local load averages, memory capacity, CPU count and uptime.";case .docker:return "Monitor local Docker engines and Colima profiles."}}
 }
-enum ProductInfo {static let version="1.0.0-rc.1"}
+enum ProductInfo {static let version="1.0.0-rc.3"}
 
+struct Box:Codable,Equatable {var name:String;var status:String;var context:String}
+enum ClassicRole:String,Codable {case terminal,panel,clock,heading}
+enum WidgetPresentation:String,Codable {case adaptive, dial, month}
 struct Widget: Codable, Equatable, Identifiable {
+    var classicRole:ClassicRole?
+    var workingDirectory:String?
+    var expandedDirectory:String? { workingDirectory.flatMap{$0.isEmpty ? nil:NSString(string:$0).expandingTildeInPath} }
+    var presentation:WidgetPresentation? = nil
     var id=UUID().uuidString, name="Text", kind=WidgetKind.text, enabled=true
     var desktop=true, lock=false
     var frame=LayoutRect(), lockFrame=LayoutRect(x:0.1,y:0.3,width:0.8,height:0.35)
@@ -26,9 +33,12 @@ struct Widget: Codable, Equatable, Identifiable {
     var text="Hello, desktop", format="HH:mm:ss", executable="", arguments:[String]=[]
     var approved=false, timeoutSeconds=3.0, outputLimit=65536, columns=84, rows=28
     var needsCommand:Bool {kind == .terminal || kind == .command}
-    var providerKey:String { "\(kind.rawValue)|\(executable)|\(arguments)|\(columns)|\(rows)|\(timeoutSeconds)|\(outputLimit)|\(approved)" }
+    var providerKey:String { "\(kind.rawValue)|\(executable)|\(arguments)|\(columns)|\(rows)|\(timeoutSeconds)|\(outputLimit)|\(approved)"+(expandedDirectory.map{"|cwd="+$0} ?? "") }
     func validate() throws {
         func check(_ ok:Bool,_ message:String) throws { if !ok {throw ConfigError("\(name): \(message)")} }
+        if let role=classicRole {
+            try check((role == .terminal && kind == .terminal) || (role == .clock && kind == .clock) || (role == .heading && kind == .text) || (role == .panel && (kind == .docker || kind == .command)),"invalid Classic layer")
+        }
         try check(!id.isEmpty && id.count<=80 && id.allSatisfy {$0.isLetter || $0.isNumber || $0 == "-"},"invalid ID")
         try check(!name.isEmpty && name.count<=80,"name must contain 1–80 characters")
         try check(frame.valid && lockFrame.valid,"layout must fit within the screen")
@@ -38,6 +48,9 @@ struct Widget: Codable, Equatable, Identifiable {
         try check(["left","center","right"].contains(alignment),"invalid alignment")
         try check((1024...262144).contains(outputLimit) && (20...240).contains(columns) && (5...100).contains(rows),"invalid output or terminal size")
         try check(text.utf8.count<=32768 && format.count<=120 && arguments.count<=64,"text, format or argument limit exceeded")
+        if let dir=expandedDirectory {
+            try check(dir.hasPrefix("/") && dir.utf8.count<=2048 && !dir.unicodeScalars.contains{$0.value<32},"choose an absolute working directory")
+        }
         if needsCommand {
             try check(executable.hasPrefix("/") || executable.hasPrefix("~/"),"choose an absolute executable path")
             try check(executable.utf8.count<=1024 && !executable.unicodeScalars.contains {$0.value<32},"invalid executable")
@@ -53,7 +66,7 @@ struct Widget: Codable, Equatable, Identifiable {
         return w
     }
 }
-struct WidgetSample: Codable, Equatable { var date:Date; var text:String; var state:String; var providerKey:String;var error:Bool?=nil }
+struct WidgetSample: Codable, Equatable { var date:Date; var text:String; var state:String; var providerKey:String;var error:Bool?=nil; var containers:[Box]?=nil }
 struct WidgetSnapshot: Codable { var date:Date; var samples:[String:WidgetSample]; var configuration:String }
 struct SnapshotFreshness {
     static func isFresh(_ date:Date, interval:Double, now:Date=Date()) -> Bool {
@@ -61,20 +74,42 @@ struct SnapshotFreshness {
     }
 }
 extension Settings {
-    // Classic remains the original renderer until the user explicitly enters widget layout mode.
+    // Stable projections are read-only until an edit materializes the layers.
+    // Source geometry stays in Settings so each display can reproduce its original scale.
     func editableWidgets() -> [Widget] {
         if let widgets=widgets {return widgets}
-        var terminal=Widget.make(.terminal);terminal.name=self.terminal.displayName;terminal.frame=LayoutRect(x:desktop.x,y:desktop.top,width:desktop.width,height:0.58)
+        let termRows=desktop.showBtop ? self.terminal.rows:0
+        let fraction=Double(termRows+2)/Double(termRows+(desktop.showDocker ? desktop.dockerRows+2:0)+4)
+        let split=desktop.top+(1-desktop.top-desktop.bottom)*fraction
+        var terminal=Widget.make(.terminal);terminal.name=String(self.terminal.displayName.prefix(80));if terminal.name.isEmpty {terminal.name="Terminal"};terminal.frame=LayoutRect(x:desktop.x,y:desktop.top,width:desktop.width,height:split-desktop.top).clamped()
         terminal.enabled=desktop.showBtop || lockTerminalVisible;terminal.desktop=desktop.showBtop;terminal.lock=lockTerminalVisible
         terminal.executable=self.terminal.isCustom ? self.terminal.executable ?? "" : findExecutable("btop") ?? "/opt/homebrew/bin/btop"
-        terminal.arguments=self.terminal.arguments ?? [];terminal.approved = !self.terminal.isCustom || commandsApproved != false
+        terminal.arguments=self.terminal.isCustom ? self.terminal.arguments ?? []:[];terminal.approved = !self.terminal.isCustom || commandsApproved != false
         terminal.refreshSeconds=self.terminal.refreshSeconds;terminal.columns=self.terminal.columns;terminal.rows=self.terminal.rows
-        var panel=Widget.make(desktopCustomPanel ? .command : .docker);panel.frame=LayoutRect(x:desktop.x,y:0.68,width:desktop.width,height:0.24)
+        var panel=Widget.make(desktopCustomPanel ? .command : .docker);panel.frame=LayoutRect(x:desktop.x,y:split,width:desktop.width,height:1-desktop.bottom-split).clamped()
         panel.desktop=desktop.showDocker;panel.lock=lock.showDocker && !desktopCustomPanel;panel.refreshSeconds=desktop.dockerSeconds
         if desktopCustomPanel {panel.executable=desktop.panelExecutable ?? "";panel.arguments=desktop.panelArguments ?? [];panel.approved=commandsApproved != false}
-        var clock=Widget.make(.clock);clock.desktop=desktop.showClock;clock.frame=LayoutRect(x:desktop.clockCenter-desktop.clockWidth/2,y:desktop.clockTop,width:desktop.clockWidth,height:0.2);clock.format=desktop.timeFormat
-        terminal.lockFrame=LayoutRect(x:0.08,y:0.29,width:0.84,height:0.35);panel.lockFrame=LayoutRect(x:0.08,y:0.65,width:0.84,height:0.15)
-        return [terminal,panel,clock]
+        var clock=Widget.make(.clock);clock.desktop=desktop.showClock;clock.frame=LayoutRect(x:desktop.clockCenter-desktop.clockWidth/2,y:desktop.clockTop,width:desktop.clockWidth,height:0.2);clock.format=desktop.timeFormat;clock.frame=clock.frame.clamped();clock.alignment="center"
+        clock.fontSize=desktop.clockSize;clock.font="System Mono"
+        terminal.font=theme.font;panel.font=theme.font;terminal.fontSize=desktop.maxFont;panel.fontSize=desktop.maxFont
+        terminal.id="classic-terminal";panel.id="classic-panel";clock.id="classic-clock"
+        terminal.classicRole = .terminal;panel.classicRole = .panel;clock.classicRole = .clock
+        let count=lockTerminalVisible ? self.terminal.rows:0
+        let boundary=lock.top+(1-lock.bottom-lock.top)*Double(count+2)/Double(count+(lock.showDocker ? lock.dockerRows+2:0)+3)
+        terminal.lockFrame=LayoutRect(x:(1-lock.width)/2,y:lock.top,width:lock.width,height:boundary-lock.top).clamped()
+        panel.lockFrame=LayoutRect(x:(1-lock.width)/2,y:boundary,width:lock.width,height:1-lock.bottom-boundary).clamped()
+        var layers=[terminal,panel,clock]
+        if !lockTerminalVisible || (!desktop.showBtop && desktop.showDocker) {
+            var title=Widget.make(.text);title.name="Monitor heading and status";title.id="classic-heading"
+            title.classicRole = .heading;title.desktop = !desktop.showBtop && desktop.showDocker;title.lock = !lockTerminalVisible
+            title.frame=terminal.frame;title.lockFrame=terminal.lockFrame;title.font=theme.font;title.fontSize=desktop.maxFont
+            title.text=lock.title;layers.append(title)
+        }
+        if desktopCustomPanel && lock.showDocker {
+            var docker=Widget.make(.docker);docker.id="classic-lock-docker";docker.desktop=false;docker.lock=true;docker.refreshSeconds=lock.dockerSeconds;docker.lockFrame=panel.lockFrame;docker.classicRole = .panel;docker.font=theme.font;docker.fontSize=desktop.maxFont;layers.append(docker)
+        }
+        for i in layers.indices {layers[i].background=theme.background;layers[i].foreground=theme.foreground;layers[i].padding=0}
+        return layers
     }
     func sanitizedImport() -> Settings {
         var copy=self;copy.commandsApproved=false;copy.lock.allowCustomTerminal=false

@@ -1,7 +1,9 @@
 #!/bin/bash
 # Portable stateful mock of launchctl; no real services or processes are touched.
 set -euo pipefail
-SRC="$(cd "$(dirname "$0")/.." && pwd)"; TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+SRC="$(cd "$(dirname "$0")/.." && pwd)"; TMP=$(mktemp -d "${TW_RUN:-${TMPDIR:-/tmp}}/tw-test-XXXXXXXX"); trap 'rm -rf "$TMP"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
 export HOME="$TMP"; ROOT="$TMP/runtime"; DOMAIN=gui/501; PREFIX=test.tw
 mkdir -p "$ROOT" "$HOME/Library/LaunchAgents"; touch "$HOME/Library/LaunchAgents/$PREFIX.desktop.plist"
 printf running > "$TMP/state"; printf 100 > "$TMP/pid"; printf 0 > "$TMP/delay"; printf normal > "$TMP/mode"

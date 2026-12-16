@@ -1,12 +1,12 @@
 # Distribution, compatibility and signing
 
-Prepared release: **1.0.0-rc.1**. No public repository, tag or release has been created. Do not promote to stable 1.0.0 until final acceptance.
+Prepared release: **1.0.0-rc.3**. The existing GitHub project and rc.1 tag are unchanged by this local build. Do not promote to stable 1.0.0 until final acceptance.
 
 ## Assets
 
-- TerminalWall-1.0.0-rc.1-macOS-arm64.zip — one main application with embedded runtime/helpers.
-- TerminalWall-1.0.0-rc.1-macOS-arm64.dmg — application and first-run instructions.
-- TerminalWall-1.0.0-rc.1-source.zip — clean source, documentation and media, without Git history or runtime data.
+- TerminalWall-1.0.0-rc.3-macOS-arm64.zip — one main application with embedded runtime/helpers.
+- TerminalWall-1.0.0-rc.3-macOS-arm64.dmg — application and first-run instructions.
+- TerminalWall-1.0.0-rc.3-source.zip — clean source, documentation and media, without Git history or runtime data.
 - SHA256SUMS.txt — checksums of those three archives.
 - Release notes, QA report and screenshots/GIF accompany the assets.
 
@@ -35,9 +35,13 @@ Developer ID signing/notarization requires a maintainer's Apple identity and a s
 
 ```sh
 bash scripts/test.sh
-bash scripts/build.sh /tmp/terminalwall-rc1-build
-bash scripts/test-integration.sh /tmp/terminalwall-rc1-build
-bash scripts/package-release.sh /tmp/terminalwall-rc1-build /tmp/terminalwall-rc1-assets
+bash scripts/build.sh /tmp/terminalwall-rc3-build
+bash scripts/test-integration.sh /tmp/terminalwall-rc3-build
+bash scripts/package-release.sh /tmp/terminalwall-rc3-build /tmp/terminalwall-rc3-assets
 ```
 
 Build output must be empty initially. Packaging verifies the app, tests the extracted ZIP signature, creates/verifies a read-only compressed DMG, and creates checksums. It performs no installation or network publication. Reproduce screenshots separately with scripts/capture-media.sh; never record private process or container output for public media.
+
+## Recover interrupted QA runs
+
+Use `python3 scripts/test-guard.py run 220 regression bash scripts/test.sh` for the isolated regression suite. Integration tests guard each scenario separately. Run `python3 scripts/test-guard.py clean` to stop or recover only recorded QA runs, including after interruption. Use the same absolute, private `TW_QA_DIRECTORY` if overridden. Manifests store local test commands and PID identities. Keep them private. The guard checks process start times and command lines, follows test descendants, and recognizes the unique runtime in detached tmux arguments. Never use global process-name termination.

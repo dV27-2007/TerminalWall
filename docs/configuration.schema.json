@@ -369,7 +369,11 @@
               "clock",
               "date",
               "metrics",
-              "docker"
+              "docker",
+              "cpu",
+              "memory",
+              "disk",
+              "battery"
             ]
           },
           "frame": {
@@ -440,6 +444,29 @@
               "type": "string"
             },
             "maxItems": 64
+          },
+          "presentation": {
+            "enum": [
+              "adaptive",
+              "dial",
+              "month",
+              null
+            ]
+          },
+          "workingDirectory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "classicRole": {
+            "enum": [
+              "terminal",
+              "panel",
+              "heading",
+              "clock",
+              null
+            ]
           }
         },
         "required": [

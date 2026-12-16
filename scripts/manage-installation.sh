@@ -41,7 +41,15 @@ case "${1:-}" in
     changed=false; committed=false; existed_root=false; existed_bridge=false; existed_app=false; existed_saver=false
     [[ ! -d "$ROOT" ]] || existed_root=true; [[ ! -d "$BRIDGE" ]] || existed_bridge=true
     [[ ! -d "$APP" ]] || existed_app=true; [[ ! -d "$SAVER" ]] || existed_saver=true
-    if $existed_root; then ditto "$ROOT" "$BACKUP/runtime"; fi
+    # launchctl enable is required for bootstrap. Restore any prior opt-out
+    # after starting the current session, including rollback after a failed update.
+    disabled=()
+    if $existed_root; then
+      ditto "$ROOT" "$BACKUP/runtime"
+      for n in desktop collector; do
+        if launchctl print-disabled "$DOMAIN" 2>/dev/null | grep -F "\"$PREFIX.$n\"" | grep -Eq '=>[[:space:]]*(disabled|true)'; then disabled+=("$n"); fi
+      done
+    fi
     if $existed_bridge; then mkdir "$BACKUP/bridge"; for n in config.json applied.json previous-applied.json; do if [[ -f "$BRIDGE/$n" && ! -L "$BRIDGE/$n" ]]; then cp "$BRIDGE/$n" "$BACKUP/bridge/$n"; fi; done; fi
     if $existed_app; then ditto "$APP" "$BACKUP/TerminalWall.app"; fi
     if $existed_saver; then ditto "$SAVER" "$BACKUP/saver"; fi
@@ -61,6 +69,11 @@ case "${1:-}" in
     cleanup(){
       local rc=$?; trap - EXIT
       if $changed && ! $committed; then set +e; restore; echo "Upgrade failed; restored owned components from $BACKUP" >&2; fi
+      if $changed; then
+        for n in "${disabled[@]:-}"; do
+          if [[ -n "$n" ]]; then launchctl disable "$DOMAIN/$PREFIX.$n" || { echo "Check Launch at Login for $n" >&2; rc=1; }; fi
+        done
+      fi
       rm -rf -- "$TMP" "$GUARD"; exit "$rc"
     }
     trap cleanup EXIT
@@ -68,6 +81,7 @@ case "${1:-}" in
     ditto "$D/TerminalWall v1.saver" "$TMP/saver"
     printf '%s\n' "$BRIDGE" > "$TMP/saver/Contents/Resources/bridge-path.txt"
     codesign --force --sign - "$TMP/saver"; codesign --verify --strict "$TMP/saver"
+    if [[ -f "$BRIDGE/applied.json" ]]; then "$R/config-tool" validate "$BRIDGE/applied.json"; fi
     if $existed_bridge; then "$R/config-tool" validate "$BRIDGE/config.json"; else "$R/config-tool" validate "$R/default.json"; fi
     "$R/config-tool" services "$ROOT" "$APP" "$BRIDGE" "$TMP"
     # Preflight complete. Only TerminalWall-owned runtime components are now changed.
@@ -78,19 +92,21 @@ case "${1:-}" in
     mkdir -p "$ROOT" "$BRIDGE"; chmod 700 "$ROOT" "$BRIDGE"
     rm -rf -- "$APP"; ditto "$TMP/TerminalWall.app" "$APP"
     for item in collector config-tool terminalwall configure.py runtime-config.py services.sh manage.command VERSION uninstall.sh btop.conf tmux.conf watchdog.sh; do if [[ "$item" == btop.conf && -f "$ROOT/$item" ]]; then continue; fi; cp "$R/$item" "$ROOT/$item"; done
-    rm -rf -- "$ROOT/presets"; ditto "$R/presets" "$ROOT/presets"
+    [[ ! -L "$ROOT/presets" ]] || { echo 'Unexpected presets link'; exit 1; }
+    ditto "$R/presets" "$ROOT/presets"
     cp "$ROOT/manage.command" "$ROOT/Manage TerminalWall.command"
     if [[ -d "$ROOT/TerminalWall.app" && ! -L "$ROOT/TerminalWall.app" ]]; then safe_bundle "$ROOT/TerminalWall.app" com.local.terminalwall.v1.desktop || exit 1; rm -rf -- "$ROOT/TerminalWall.app"; fi
     ln -sfn "$APP" "$ROOT/TerminalWall.app"
     if ! $existed_bridge; then cp "$R/default.json" "$BRIDGE/config.json"; fi
     if [[ ! -e "$ROOT/config.json" ]]; then ln -s "$BRIDGE/config.json" "$ROOT/config.json"; fi
-    "$ROOT/config-tool" apply "$BRIDGE"
-    cp "$BRIDGE/config.json" "$ROOT/last-applied.json"
+    # A saved draft may intentionally differ from the live configuration.
+    if [[ ! -f "$BRIDGE/applied.json" ]]; then "$ROOT/config-tool" apply "$BRIDGE"; fi
+    cp "$BRIDGE/applied.json" "$ROOT/last-applied.json"
     mkdir -p "$ROOT/btop-config/btop"; cp "$R/btop-config/btop/btop.conf" "$ROOT/btop-config/btop/btop.conf"
     rm -rf -- "$SAVER"; ditto "$TMP/saver" "$SAVER"
     # The tested optional LaunchServices Lock app is preserved on upgrades. Installation never starts it.
     if [[ ${3:-} == --with-lock && ! -e "$ROOT/TerminalWall Lock v1.app" ]]; then ditto "$D/TerminalWall Lock v1.app" "$ROOT/TerminalWall Lock v1.app"; touch "$ROOT/lock-enabled"; fi
-    for n in desktop collector; do cp "$TMP/$PREFIX.$n.plist" "$PLISTS/"; service_start "$n"; done
+    for n in collector desktop; do cp "$TMP/$PREFIX.$n.plist" "$PLISTS/"; service_start "$n"; done
     committed=true
     echo "Installed TerminalWall $TW_RELEASE_VERSION. Backup: $BACKUP"
     echo 'Select TerminalWall v1 in macOS Screen Saver settings. Experimental Lock activation remains stopped.'

@@ -59,7 +59,7 @@ def main():
             raw=input('New value (JSON for numbers/arrays; plain text for strings): ')
             try: value[group][key]=raw if isinstance(old,str) else json.loads(raw)
             except ValueError: print('Invalid JSON; value unchanged')
-    elif action == 'preset'  and len(args) == 1 and args[0] in ('starter','classic','wide','amber','minimal','privacy','blank'):
+    elif action == 'preset'  and len(args) == 1 and args[0] in ('starter','classic','wide','amber','minimal','privacy','blank','amber-terminal','carbon','catppuccin-mocha','developer-dashboard','devops-command-center','focus','midnight','minimal-time','monochrome','nord-workspace','paper','tokyo-night'):
         value = json.loads((root/'presets'/(args[0]+'.json')).read_text())
     else: raise ValueError('Usage: set section.key JSON_VALUE | preset NAME')
     validated_write(path, value, root/'config-tool')

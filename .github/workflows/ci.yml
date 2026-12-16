@@ -15,5 +15,5 @@ jobs:
         run: bash scripts/build.sh "$RUNNER_TEMP/terminalwall-build"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: TerminalWall-rc1-macos
+          name: TerminalWall-rc3-macos
           path: ${{ runner.temp }}/terminalwall-build

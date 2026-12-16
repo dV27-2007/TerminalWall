@@ -1,15 +1,31 @@
 <p align="center"><img src="docs/media/icon.png" width="100" alt="TerminalWall icon"></p>
 <h1 align="center">TerminalWall</h1>
 <p align="center"><strong>Your tools, always in view.</strong><br>Native live terminal widgets for your macOS desktop and Screen Saver.</p>
-<p align="center"><img alt="Release candidate" src="https://img.shields.io/badge/version-1.0.0--rc.1-74C29D"> <img alt="Apple Silicon" src="https://img.shields.io/badge/build-Apple_Silicon-555555"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-74C29D"></p>
+<p align="center"><img alt="Release candidate" src="https://img.shields.io/badge/version-1.0.0--rc.3-74C29D"> <img alt="Apple Silicon" src="https://img.shields.io/badge/build-Apple_Silicon-555555"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-74C29D"></p>
 
 Keep a clock, notes, system metrics, a terminal dashboard or your own scripts visible without opening another window. Arrange them in a native visual editor, choose what belongs on the desktop or Lock Screen, and apply changes live.
 
-**1.0.0-rc.1 is a release candidate.** The prepared downloads are ad hoc signed, not Developer ID signed or Apple notarized. [Download TerminalWall](https://github.com/dV27-2007/TerminalWall/releases). [Distribution and compatibility](docs/DISTRIBUTION.md) explains the exact test scope and remaining release gates.
+**1.0.0-rc.3 is a release candidate.** The prepared downloads are ad hoc signed, not Developer ID signed or Apple notarized. [Published versions](https://github.com/dV27-2007/TerminalWall/releases). [Distribution and compatibility](docs/DISTRIBUTION.md) explains the exact test scope and remaining release gates.
+
+## From the menu bar
+
+Open the editor, browse presets or switch the desktop on and off from the terminal icon. **⌘W** closes the editor. The wallpaper stays live. **Quit TerminalWall** exits the app. Login starts in the background, with no permanent Dock or Command-Tab entry.
+
+<img src="docs/media/menu-bar.png" alt="TerminalWall menu" width="215"> <img src="docs/media/gallery.png" alt="Preset Gallery with Desktop selected" width="565">
+
+## Twelve new workspaces
+
+| Midnight | Nord Workspace | Paper |
+|:---:|:---:|:---:|
+| ![Midnight](docs/media/midnight.png) | ![Nord Workspace](docs/media/nord-workspace.png) | ![Paper](docs/media/paper.png) |
+| **Amber Terminal** | **Catppuccin Mocha** | **Focus** |
+| ![Amber Terminal](docs/media/amber-terminal.png) | ![Catppuccin Mocha](docs/media/catppuccin-mocha.png) | ![Focus](docs/media/focus.png) |
+
+Pick a card, compare Desktop and Lock Screen, then choose **Apply Preset** or **Edit a Copy**. Previous layouts are kept in **My Presets**. [See all twelve layouts, optional tools and recovery steps](docs/PRESETS.md).
 
 ## Live macOS Lock Screen
 
-Real-time terminal dashboards directly on the native macOS Lock Screen.
+The existing owner showcase below illustrates an earlier configuration. The twelve new layouts keep process and container details off the Lock Screen. [View the rc.2 Nord preview](docs/media/nord-lock.png).
 
 ![TerminalWall native Lock Screen](docs/media/lock-screen.png)
 
@@ -18,7 +34,7 @@ and native macOS authentication.*
 
 ## Native Widget Editor
 
-![Native widget editor, dark appearance](docs/media/editor-dark.png)
+![Editing Nord Workspace in the native editor](docs/media/editor-rc2.png)
 
 <details><summary>Light appearance and editing demonstration</summary>
 
@@ -28,7 +44,7 @@ and native macOS authentication.*
 
 </details>
 
-Screenshots show an isolated Starter layout with live time/metrics and public static text. The GIF records actual window states driven by the product model. [Media provenance and reproduction](docs/media/README.md).
+New captures show the native menu, gallery and rendered previews. The light editor and demo use Starter. The GIF records actual window states driven by the product model. [Media provenance and reproduction](docs/media/README.md).
 
 ## What you can build
 
@@ -37,7 +53,7 @@ Screenshots show an isolated Starter layout with live time/metrics and public st
 - **Local widgets:** clocks, dates, text and system metrics without extra dependencies.
 - **Docker:** local engines and automatically discovered Colima profiles, only when enabled.
 - **Your layout:** drag, resize, duplicate and reorder; independent desktop/Lock geometry and visibility; fonts, colors, transparency, padding and borders.
-- **Your presets:** Starter, Classic, Amber, Wide, Minimal, Privacy and Blank; complete versioned JSON import/export.
+- **Your presets** — 19 built-in layouts, private named copies, recovery history and JSON import/export.
 
 One shared collector supplies desktop and Screen Saver snapshots. Native AppKit/SwiftUI rendering; no Electron, web dashboard, local HTTP server or telemetry.
 
@@ -63,7 +79,7 @@ One shared collector supplies desktop and Screen Saver snapshots. Native AppKit/
 | Terminal widget only | tmux plus the chosen TUI executable |
 | Docker widget only | Docker CLI and a reachable local engine |
 
-The owner confirmed the installed beta.3 desktop, live Screen Saver, optional native Lock activation and management interface before rc.1 preparation. Automated rc.1 checks and remaining platform scenarios are recorded separately in [QA](docs/QA-REPORT.md).
+The owner confirmed the installed beta.3 desktop, live Screen Saver, optional native Lock activation and management interface before rc.1 preparation. The owner also checked the main rc.2 workflow. Automated rc.3 checks and remaining platform scenarios are recorded separately in [QA](docs/QA-REPORT.md).
 
 ## Install, update and remove
 
@@ -73,9 +89,9 @@ From source, in a graphical macOS session:
 
 ```sh
 bash scripts/test.sh
-bash scripts/build.sh /tmp/terminalwall-rc1-build
-bash scripts/test-integration.sh /tmp/terminalwall-rc1-build
-open /tmp/terminalwall-rc1-build/TerminalWall.app
+bash scripts/build.sh /tmp/terminalwall-rc3-build
+bash scripts/test-integration.sh /tmp/terminalwall-rc3-build
+open /tmp/terminalwall-rc3-build/TerminalWall.app
 ```
 
 Use an empty build directory. `bash install.sh` installs or upgrades after tests/build; `bash upgrade.sh` handles an existing runtime. Upgrades retain configuration, the owner's btop preferences, existing optional LaunchServices helper and a private backup. They stop the experimental helper and leave restarting it to the user. [Installation, rollback and uninstall](docs/INSTALLATION.md).
@@ -84,8 +100,8 @@ Uninstall from General after selecting an Apple Screen Saver and removing the op
 
 ## Make a layout
 
-1. Start with Starter or an empty layout. Classic preserves the original combined terminal/Docker appearance and can be converted to editable widgets.
-2. Add a widget, then select it in the preview or list. Drag its body to move it; drag its lower-right handle to resize. Arrow keys move; Shift + arrows resize; the inspector provides exact normalized values.
+1. Start with Starter or an empty layout. Classic opens directly in the same editor. Select the monitor, Docker or clock to edit a layer.
+2. Choose Desktop or Lock Screen → Add Widget. Configure the preview, then choose Add to Layout. Drag to move and use the bottom-right handle to resize. Arrow keys move, Shift + arrows resize.
 3. Edit content, font, foreground/background, opacity, padding, alignment, border and radius. Pick desktop and Lock Screen visibility separately.
 4. **Save** stores a draft. **Apply** saves and hot reloads it. The footer distinguishes unsaved, saved-but-unapplied and applied state.
 5. Export a preset to keep or share your layout. Imported executable widgets remain disabled and require approval.
@@ -94,18 +110,11 @@ Uninstall from General after selecting an Apple Screen Saver and removing the op
 
 ## Run your own programs
 
-Choose a Terminal / TUI or Command output widget. Select an absolute executable path and a JSON array of argument strings; inspect them and approve the command. Save/Apply also validate pending arguments. No implicit shell evaluation is performed.
+Choose **Custom Command** and try `df -h`, or use a template. Simple accepts quoted arguments. Advanced shows an executable chooser, individual argument rows and a working directory. Shell mode runs a reviewed Bash expression. **Test Command** requires approval and shows actual output. Choose **Custom Script** to select a file, or **Terminal Application** for btop and htop with tmux.
 
-| Tool | Widget | Example arguments |
-|---|---|---|
-| btop | Terminal / TUI | `[]` |
-| htop | Terminal / TUI | `[]` |
-| fastfetch | Command output | `[]` |
-| git | Command output | `["-C", "/path/to/repository", "status", "--short"]` |
-| Local Python script | Command output | `["/path/to/summary.py"]` with your Python executable |
-| Local shell script | Command output | `["/path/to/summary.sh"]` with `/bin/sh` |
-| Docker | Built-in Docker | Local discovery; no fixed socket/profile/container names |
-| Clock / metrics | Built-in widgets | No executable needed |
+<img src="docs/media/add-widget.png" alt="Choose a widget and preview a clock" width="410"> <img src="docs/media/custom-command.png" alt="Test a date command" width="410">
+
+[Edit the original Classic layout](docs/media/classic-editor.png) · [Commands, templates and approval](docs/CUSTOMIZATION.md)
 
 Only enabled, visible providers run. Removing or disabling a terminal stops its owned tmux session. [Practical examples](docs/EXAMPLES.md) · [Widget development](docs/WIDGETS.md)
 
@@ -119,7 +128,7 @@ Experimental automatic activation preserves the working LaunchServices applicati
 
 ## Presets and performance
 
-Starter is dependency-free. Classic, Amber and Wide preserve the original terminal-oriented appearance. Minimal, Privacy and Blank offer restrained or private starting points. Review Lock visibility before applying a preset that deliberately enables process/container output.
+Eleven new presets work in full without external tools at their defaults. DevOps adds a local Docker panel. Starter is dependency-free. Classic, Amber and Wide preserve the original terminal-oriented appearance. Minimal, Privacy and Blank offer restrained or private starting points. Review Lock visibility before applying a preset that deliberately enables process/container output.
 
 See [measured performance](docs/PERFORMANCE.md) for real intervals, CPU/RSS values and exclusions. Measurements are local observations, not battery-life or energy guarantees. Collection is shared, unchanged snapshots are cached, timers are coalesced and visual edits avoid restarting the desktop.
 

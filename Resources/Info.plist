@@ -15,9 +15,9 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>104</string>
+	<string>106</string>
 	<key>NSPrincipalClass</key>
 	<string>TerminalWallLockSaver</string>
-<key>TerminalWallVersion</key><string>1.0.0-rc.1</string>
+<key>TerminalWallVersion</key><string>1.0.0-rc.3</string>
 </dict>
 </plist>

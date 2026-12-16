@@ -13,7 +13,7 @@ C="$SRC/Sources/Common"; D="$OUT/TerminalWall.app"; L="$OUT/TerminalWall Lock v1
 mkdir -p "$D/Contents/MacOS" "$L/Contents/MacOS" "$S/Contents/MacOS" "$S/Contents/Resources"
 core=("$C/ANSI.swift" "$C/Settings.swift" "$C/Widgets.swift" "$C/Runtime.swift" "$C/CommandRunner.swift")
 common=("${core[@]}" "$C/Shared.swift" "$C/WidgetView.swift")
-xcrun swiftc -O -swift-version 5 -framework AppKit -framework CoreGraphics "${common[@]}" "$C/Docker.swift" "$C/ClassicLockView.swift" "$SRC/Sources/Management/Management.swift" "$SRC/Sources/Desktop/main.swift" -o "$D/Contents/MacOS/TerminalWall"
+xcrun swiftc -O -swift-version 5 -framework AppKit -framework CoreGraphics "${common[@]}" "$C/Docker.swift" "$C/ClassicLockView.swift" "$C/ProviderEngine.swift" "$SRC/Sources/Management/"*.swift "$SRC/Sources/Desktop/main.swift" -o "$D/Contents/MacOS/TerminalWall"
 xcrun swiftc -O -swift-version 5 -framework AppKit -framework CoreGraphics "${common[@]}" "$C/Docker.swift" "$C/ProviderEngine.swift" "$SRC/Sources/Collector/Collector.swift" -o "$OUT/collector"
 xcrun swiftc -O -swift-version 5 -emit-library -module-name TerminalWallLock -framework AppKit -framework ScreenSaver "${common[@]}" "$C/ClassicLockView.swift" "$SRC/Sources/ScreenSaver/Saver.swift" -o "$S/Contents/MacOS/TerminalWallLock"
 xcrun swiftc -O -swift-version 5 -framework CoreGraphics "$SRC/Sources/LockApp/LockGate.swift" "$SRC/Sources/LockApp/Agent.swift" -o "$L/Contents/MacOS/lock-agent-bin"
@@ -25,7 +25,7 @@ python3 - "$D" "$L" "$SRC/VERSION" <<'PY'
 import plistlib,sys,pathlib
 for path,identifier,name,exe in [(sys.argv[1],'com.local.terminalwall.v1.desktop','TerminalWall','TerminalWall'),(sys.argv[2],'com.local.terminalwall.v1.lock','TerminalWall Lock v1','lock-agent')]:
     p=pathlib.Path(path)/'Contents/Info.plist'
-    p.write_bytes(plistlib.dumps(dict(CFBundleIdentifier=identifier,CFBundleName=name,CFBundleExecutable=exe,CFBundlePackageType='APPL',CFBundleVersion='104',CFBundleShortVersionString='1.0.0',TerminalWallVersion=pathlib.Path(sys.argv[3]).read_text().strip(),CFBundleIconFile='TerminalWall',LSUIElement=(exe!='TerminalWall'),NSHighResolutionCapable=True,LSMinimumSystemVersion='14.0')))
+    p.write_bytes(plistlib.dumps(dict(CFBundleIdentifier=identifier,CFBundleName=name,CFBundleExecutable=exe,CFBundlePackageType='APPL',CFBundleVersion='106',CFBundleShortVersionString='1.0.0',TerminalWallVersion=pathlib.Path(sys.argv[3]).read_text().strip(),CFBundleIconFile='TerminalWall',LSUIElement=True,NSHighResolutionCapable=True,LSMinimumSystemVersion='14.0')))
 PY
 cat > "$L/Contents/MacOS/lock-agent" <<'SH'
 #!/bin/bash

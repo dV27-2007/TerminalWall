@@ -8,7 +8,7 @@ Description: **Native live terminal widgets for the macOS desktop and Screen Sav
 
 Suggested topics: `macos`, `swift`, `swiftui`, `appkit`, `wallpaper`, `screensaver`, `terminal`, `widgets`, `btop`, `docker`, `customization`, `open-source`.
 
-Release title: **TerminalWall 1.0.0-rc.1 — Your tools, always in view**
+Release title: **TerminalWall 1.0.0-rc.3 — Classic editing and custom widgets**
 
 Release body: use [RELEASE-NOTES.md](RELEASE-NOTES.md). Mark it as a **pre-release**. Do not label it stable or notarized.
 
@@ -28,25 +28,9 @@ README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md THIRD-PARTY-NOTICES.m
 
 Generated builds, runtime data, archives, logs, owner's backups and installed apps do not belong in Git. The source ZIP is an explicit whitelist; it does not contain an unavailable Git history.
 
-## First public push — prepared commands, not executed
+## Existing repository
 
-Create an empty repository under the intended GitHub owner first, with no generated README/license. Replace the owner below. These commands publish code when run; execute only after explicit release approval and review of staged files.
-
-```sh
-cd "$HOME/Desktop/TerminalWall"
-GITHUB_OWNER="REPLACE_WITH_YOUR_GITHUB_OWNER"
-git init -b main
-git add .gitignore .github Sources Resources Config Examples Tests scripts docs README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md THIRD-PARTY-NOTICES.md VERSION install.sh upgrade.sh uninstall.sh "Manage TerminalWall.command"
-git diff --cached --check
-git diff --cached --stat
-git status --short
-# Inspect staged content and audit for secrets/private information before continuing.
-git commit -m "Prepare TerminalWall 1.0.0-rc.1"
-git remote add origin "https://github.com/$GITHUB_OWNER/TerminalWall.git"
-git push -u origin main
-```
-
-If Git metadata/remotes exist by then, inspect them instead of reinitializing/overwriting a remote. The developer folder had no .git at the start of this preparation, and no remote/public repository was created.
+Review local changes against main, including new theme JSON and screenshots. Exclude unrelated local images and runtime files. Keep the published rc.1 tag intact. Run the [acceptance checklist](RELEASE-CHECKLIST.md) and confirm publication authorization before any push. The commands below assume an approved commit already on the intended remote.
 
 ## Tag and pre-release — only after final acceptance
 
@@ -54,16 +38,16 @@ The repository must already be reviewed/pushed, tests must pass and the assets/c
 
 ```sh
 cd "$HOME/Desktop/TerminalWall"
-GITHUB_OWNER="REPLACE_WITH_YOUR_GITHUB_OWNER"
-ASSETS="/absolute/path/to/rc.1-assets"
-git tag -a v1.0.0-rc.1 -m "TerminalWall 1.0.0-rc.1"
-git push origin v1.0.0-rc.1
-gh release create v1.0.0-rc.1 --repo "$GITHUB_OWNER/TerminalWall" --prerelease --verify-tag \
-  --title "TerminalWall 1.0.0-rc.1 — Your tools, always in view" \
+GITHUB_OWNER="dV27-2007"
+ASSETS="/absolute/path/to/rc.3-assets"
+git tag -a v1.0.0-rc.3 -m "TerminalWall 1.0.0-rc.3"
+git push origin v1.0.0-rc.3
+gh release create v1.0.0-rc.3 --repo "$GITHUB_OWNER/TerminalWall" --prerelease --verify-tag \
+  --title "TerminalWall 1.0.0-rc.3 — Classic editing and custom widgets" \
   --notes-file docs/RELEASE-NOTES.md \
-  "$ASSETS/TerminalWall-1.0.0-rc.1-macOS-arm64.zip" \
-  "$ASSETS/TerminalWall-1.0.0-rc.1-macOS-arm64.dmg" \
-  "$ASSETS/TerminalWall-1.0.0-rc.1-source.zip" \
+  "$ASSETS/TerminalWall-1.0.0-rc.3-macOS-arm64.zip" \
+  "$ASSETS/TerminalWall-1.0.0-rc.3-macOS-arm64.dmg" \
+  "$ASSETS/TerminalWall-1.0.0-rc.3-source.zip" \
   "$ASSETS/SHA256SUMS.txt"
 ```
 

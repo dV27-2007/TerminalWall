@@ -26,6 +26,13 @@ import Foundation
         snapshot("stale",Date(timeIntervalSinceNow:-100));run(0.8);expect(!monitor.fresh,"stale snapshots labeled")
         snapshot("recovered");run(0.8);expect(monitor.fresh,"freshness recovers")
         config.lock.showBtop=false;try store.apply(config);run(1.2);expect(monitor.frameData==nil,"running saver hot reload hides disabled terminal")
+        let layout=try Settings.read(URL(fileURLWithPath:CommandLine.arguments[2]))
+        try store.apply(layout);run(1.2)
+        let widgets=saver.subviews.compactMap{$0 as? WidgetWallpaperView}.first!
+        expect(monitor.isHidden && !widgets.isHidden && widgets.lockSurface,"Classic to new Lock widget layout")
+        expect(widgets.configuration.widgets?.filter{$0.lock}.count==2,"only two public date fields visible")
+        try store.apply(config);run(1.3)
+        expect(!monitor.isHidden && widgets.isHidden,"live return to Classic")
         let request=runtime.appendingPathComponent("request");expect(FileManager.default.fileExists(atPath:request.path),"collector heartbeat")
         for _ in 0..<5 {saver.stopAnimation();saver.startAnimation();run(0.1)}
         saver.stopAnimation()

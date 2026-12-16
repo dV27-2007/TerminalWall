@@ -1,8 +1,12 @@
 import Foundation
-func docker(_ config: Settings.Docker) -> ([Box], String) {
+func dockerExecutable()->String? {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let paths = ["/opt/homebrew/bin/docker", "/usr/local/bin/docker", home.appendingPathComponent(".docker/bin/docker").path]
-        guard let exe = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return ([],"Docker CLI not found") }
+        return paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+}
+func docker(_ config: Settings.Docker) -> ([Box], String) {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        guard let exe = dockerExecutable() else { return ([],"Docker CLI not found") }
         var endpoints: [(String,String)] = []
         let colima = home.appendingPathComponent(".colima")
         if config.autoDiscover, let dirs = try? FileManager.default.contentsOfDirectory(at: colima, includingPropertiesForKeys: nil) {

@@ -1,6 +1,8 @@
 import AppKit
 import Darwin
 final class MonitorView: NSView {
+    var regions=[ClassicRole:NSRect]()
+    var classicPart:ClassicRole?
     var frameData: Frame?, boxes: [Box] = [], dockerState = "connecting", fresh = false
     var dockerUpdated: Date? = nil
     var fallback: String = "Waiting for btop..."
@@ -8,7 +10,7 @@ final class MonitorView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         ansiPaletteOverride=settings.theme.ansiPalette?.compactMap(RGB.hex)
         defer{ansiPaletteOverride=nil}
-        let bg = nsColor(background); bg.setFill(); NSBezierPath(rect:bounds).fill()
+        let bg = nsColor(background); if classicPart==nil {bg.setFill(); NSBezierPath(rect:bounds).fill()}
         let W = bounds.width, H = bounds.height
         guard W > 0, H > 0 else { return }
         // Center the terminal in the safe area between system clock and account.
@@ -32,6 +34,12 @@ final class MonitorView: NSView {
         let x = (W-CGFloat(cols)*cell)/2
         let top = safeTop + max(0,(H-safeTop-safeBottom-CGFloat(totalRows)*step)/2)
         NSGraphicsContext.saveGraphicsState()
+        let regionWidth=CGFloat(cols)*cell*settings.lock.stretch,regionX=(W-regionWidth)/2
+        let hasPanel=settings.lock.showDocker
+        let cut=top+CGFloat(terminalRows+2)*step
+        let body=NSRect(x:regionX,y:top,width:regionWidth,height:cut-top+(hasPanel ? 0:step))
+        regions[.terminal]=body;regions[.heading]=body
+        regions[.panel]=NSRect(x:regionX,y:cut,width:regionWidth,height:CGFloat(dockerRows+3)*step)
         let stretch = NSAffineTransform()
         stretch.translateX(by: W / 2, yBy: 0)
         stretch.scaleX(by: CGFloat(settings.lock.stretch), yBy: 1)
@@ -43,6 +51,10 @@ final class MonitorView: NSView {
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect:NSRect(x:x,y:top,width:CGFloat(cols)*cell,height:max(0,H-top-safeBottom))).addClip()
         func drawLine(_ spans:[[Span]].Element, _ row:Int) {
+            if let part=classicPart {
+                let inPanel=settings.lock.showDocker && row>=terminalRows+2
+                if (part == .panel) != inPanel {return}
+            }
             var column = 0
             for span in spans {
                 guard column < cols else { break }
@@ -126,3 +138,77 @@ final class NativeMetrics {
     }
 }
 
+
+// Preserve the original cell layout, margins, pagination, safe areas and three-line
+// clock. Only a user edit introduces a transform relative to this display's geometry.
+func paintClassic(_ view:WidgetWallpaperView,_ w:Widget,_ sample:WidgetSample?,desktop:((ClassicRole,Frame?,WidgetSample?)->Void)?) {
+    guard let role=w.classicRole else{return}
+    let saved=settings
+    let savedPalette=ansiPaletteOverride
+    defer {ansiPaletteOverride=savedPalette}
+    settings=view.configuration
+    defer {settings=saved}
+    var source=settings;source.widgets=nil
+    guard let original=source.editableWidgets().first(where:{$0.classicRole==role}) else{return}
+    let lock=view.lockSurface,from=lock ? original.lockFrame:original.frame,to=(lock ? w.lockFrame:w.frame).clamped()
+    let size=view.bounds.size
+    NSGraphicsContext.saveGraphicsState()
+    defer{NSGraphicsContext.restoreGraphicsState()}
+    let context=NSGraphicsContext.current!.cgContext
+    let destination=NSRect(x:to.x*size.width,y:to.y*size.height,width:to.width*size.width,height:to.height*size.height)
+    view.resolved[w.id]=destination
+    view.originFrames[w.id]=from
+    context.setAlpha(min(1,max(0,w.opacity)))
+    if w.background != source.theme.background {
+        widgetColor(w.background).setFill();destination.fill()
+    }
+    if w.borderWidth>0 {
+        widgetColor(w.borderColor).setStroke()
+        let path=NSBezierPath(roundedRect:destination,xRadius:w.cornerRadius,yRadius:w.cornerRadius)
+        path.lineWidth=w.borderWidth;path.stroke()
+    }
+    if from != to || w.padding != 0 {
+        let pad=min(max(0,w.padding),min(destination.width,destination.height)*0.45)
+        context.translateBy(x:destination.minX+pad,y:destination.minY+pad)
+        context.scaleBy(x:(destination.width-pad*2)/(size.width*from.width),y:(destination.height-pad*2)/(size.height*from.height))
+        context.translateBy(x:-from.x*size.width,y:-from.y*size.height)
+    }
+    settings.theme.background=w.background;settings.theme.foreground=w.foreground
+    if w.foreground != source.theme.foreground {settings.theme.accent=w.foreground;settings.theme.muted=w.foreground}
+    if role == .clock {
+        settings.desktop.clockSize=w.fontSize;settings.desktop.timeFormat=w.format
+    } else {
+        settings.theme.font=w.font
+        if w.font != original.font {settings.theme.boldFont=w.font}
+        if w.fontSize != original.fontSize {settings.desktop.maxFont=w.fontSize;settings.lock.maxFont=w.fontSize}
+    }
+    if role == .terminal {
+        settings.desktop.showBtop=true;settings.lock.showBtop=true;settings.lock.allowCustomTerminal=true
+        settings.terminal.columns=w.columns;settings.terminal.rows=w.rows;settings.terminal.refreshSeconds=w.refreshSeconds
+        if w.executable != original.executable || w.arguments != original.arguments {settings.terminal.provider="command";settings.terminal.label=w.name}
+    } else if role == .panel {
+        settings.desktop.showDocker=true;settings.lock.showDocker=true
+        settings.desktop.dockerSeconds=w.refreshSeconds
+    } else if role == .heading {
+        if w.text != original.text {settings.lock.title=w.text;settings.desktop.title=w.text;settings.desktop.showHost=false}
+    } else {settings.desktop.showClock=true}
+    let allowed = !w.needsCommand || w.approved
+    let available=allowed ? sample:nil
+    var data:Frame?=available.flatMap{$0.text.isEmpty || w.kind == .docker ? nil:Frame(lines:Array(parseANSI($0.text).prefix(w.rows)),date:$0.date)}
+    // The footer reports terminal freshness, independently of the Docker poll.
+    if role == .panel,let terminal=view.configuration.widgets?.first(where:{$0.classicRole == .terminal && $0.enabled && $0.approved && (lock ? $0.lock:$0.desktop)}),
+       let frame=view.snapshot?.samples[terminal.id],frame.providerKey==terminal.providerKey,!frame.text.isEmpty {
+        settings.terminal.refreshSeconds=terminal.refreshSeconds
+        data=Frame(lines:[],date:frame.date)
+    }
+    if lock {
+        let monitor=MonitorView(frame:view.bounds)
+        monitor.classicPart=role;monitor.frameData=data
+        monitor.fresh=data.map{SnapshotFreshness.isFresh($0.date,interval:settings.terminal.refreshSeconds)} ?? false
+        monitor.fallback=allowed ? available?.state ?? "Waiting for collector":"Review and approve this command"
+        monitor.boxes=available?.containers ?? [];monitor.dockerUpdated=available?.date;monitor.dockerState=available?.state ?? "Waiting for collector"
+        if view.previewOnly {monitor.fallback="Preview · providers off"}
+        monitor.draw(view.bounds)
+        view.recordRegion(w,monitor.regions[role])
+    } else {desktop?(role,data,available)}
+}

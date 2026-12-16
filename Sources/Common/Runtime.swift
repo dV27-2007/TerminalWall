@@ -44,14 +44,30 @@ struct ConfigurationStore {
         try atomicPrivateWrite(encodeConfig(value),to:paths.applied)
     }
 }
-// Contents are small, bounded JSON. Fingerprint bytes, not mtimes: atomic replaces can share timestamps.
+// Atomic writers replace the inode. Check ctime as well for in-place edits with a restored mtime.
+struct FileRevision:Equatable {
+    let inode:ino_t,bytes:off_t,seconds:Int,nanos:Int,device:dev_t
+    init?(_ url:URL,limit:Int) {
+        var info=stat()
+        guard stat(url.path,&info)==0,info.st_size<=limit else{return nil}
+        inode=info.st_ino;bytes=info.st_size;device=info.st_dev
+        seconds=info.st_ctimespec.tv_sec;nanos=info.st_ctimespec.tv_nsec
+    }
+}
+func renewRequest(_ url:URL) {
+    var info=stat()
+    if lstat(url.path,&info)==0,(info.st_mode & S_IFMT)==S_IFREG,info.st_uid==getuid(),info.st_nlink==1,
+       utimensat(AT_FDCWD,url.path,nil,AT_SYMLINK_NOFOLLOW)==0 {return}
+    try? atomicPrivateWrite(Data("active".utf8),to:url,durable:false)
+}
 final class ConfigurationWatcher {
-    private var last:Data?
+    private var last:Data?,revision:FileRevision?
     var error:String?
     func poll(_ url:URL) -> Settings? {
-        guard let size=(try? FileManager.default.attributesOfItem(atPath:url.path)[.size]) as? NSNumber,size.intValue<=512000 else {error="Missing or oversized configuration";return nil}
+        guard let token=FileRevision(url,limit:512000) else {revision=nil;error="Missing or oversized configuration";return nil}
+        guard token != revision else{return nil}
         do {
-            let data=try Data(contentsOf:url);guard data != last else {return nil}
+            let data=try Data(contentsOf:url);revision=token;guard data != last else {error=nil;return nil}
             let value=try JSONDecoder().decode(Settings.self,from:data);try value.validate();last=data;error=nil;return value
         } catch {self.error=String(describing:error);return nil}
     }
@@ -67,10 +83,9 @@ struct InstanceLease {
     }
 }
 private let snapshotCacheLock=NSLock()
-private var snapshotCache:[String:(String,Any)]=[:]
+private var snapshotCache:[String:(FileRevision,Any)]=[:]
 func readSnapshot<T:Decodable>(_ type:T.Type,at url:URL)->T? {
-    guard let a=try? FileManager.default.attributesOfItem(atPath:url.path),let n=a[.size] as? NSNumber,n.intValue<=4_000_000 else{return nil}
-    let token="\((a[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0)|\(a[.systemFileNumber] ?? "")|\(n)"
+    guard let token=FileRevision(url,limit:4_000_000) else{return nil}
     let key=String(reflecting:type)+"|"+url.path
     snapshotCacheLock.lock();defer{snapshotCacheLock.unlock()}
     if let old=snapshotCache[key],old.0==token {return old.1 as? T}

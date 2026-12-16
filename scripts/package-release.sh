@@ -8,6 +8,8 @@ mkdir -p "$OUT";OUT="$(cd "$OUT" && pwd)"
 APP="$BUILD/TerminalWall.app";[[ -d "$APP" ]] || { echo 'Missing app'; exit 1; }
 codesign --verify --deep --strict "$APP"
 TMP=$(mktemp -d);trap 'rm -rf "$TMP"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
 BASE="TerminalWall-$VERSION-macOS-$ARCH"
 ditto --norsrc --noextattr -c -k --keepParent "$APP" "$OUT/$BASE.zip"
 mkdir "$TMP/verify";ditto -x -k "$OUT/$BASE.zip" "$TMP/verify";codesign --verify --deep --strict "$TMP/verify/TerminalWall.app"
@@ -17,7 +19,7 @@ import pathlib,sys,zipfile
 src=pathlib.Path(sys.argv[1]);roots=['.github','Sources','Resources','Config','Examples','Tests','scripts','docs'];top=['.gitignore','README.md','LICENSE','CHANGELOG.md','CONTRIBUTING.md','SECURITY.md','THIRD-PARTY-NOTICES.md','VERSION','install.sh','upgrade.sh','uninstall.sh','Manage TerminalWall.command']
 files=[src/n for n in top if (src/n).is_file()]
 for root in roots:
- files.extend(f for f in (src/root).rglob('*') if f.is_file() and not f.is_symlink() and not any(x in f.parts for x in ['__pycache__','.DS_Store','.git']) and f.suffix not in ['.pyc','.log','.ansi','.pid','.sock'])
+ files.extend(f for f in (src/root).rglob('*') if f.is_file() and f.relative_to(src).as_posix() != 'docs/media/desktop-screen.png' and not f.is_symlink() and not any(x in f.parts for x in ['__pycache__','.DS_Store','.git']) and f.suffix not in ['.pyc','.log','.ansi','.pid','.sock'])
 with zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED) as z:
  for f in sorted(set(files)):z.write(f,'TerminalWall/'+str(f.relative_to(src)))
 PYCODE
@@ -27,7 +29,7 @@ TerminalWall $VERSION
 
 1. Open TerminalWall.app.
 2. Choose General > Install / Upgrade. The app installs under your user account and preserves existing settings.
-3. Open Welcome > Start with a Layout. Clocks, text and system metrics need no external tools.
+3. Choose Presets from the terminal icon in the menu bar. Closing the editor keeps the desktop running.
 
 This build is ad hoc signed, not Developer ID signed or Apple notarized.
 Verify the ZIP/DMG checksum before opening it. Consult Apple's app-specific Privacy & Security controls only if you trust the source. Never disable Gatekeeper, SIP or authentication globally.

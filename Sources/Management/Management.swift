@@ -4,8 +4,10 @@ import UniformTypeIdentifiers
 
 final class ManagementModel:ObservableObject {
     weak var delegate:Delegate?
+    weak var canvas:EditorSurface?
     @Published var draft:Settings
     @Published var selection:String?
+    @Published var builder:WidgetBuilder?
     @Published var section="Editor"
     @Published var lockSurface=false
     @Published var pulse=0
@@ -18,7 +20,25 @@ final class ManagementModel:ObservableObject {
     var previewSize:NSSize {let screens=NSScreen.screens;return screens.indices.contains(previewDisplay) ? screens[previewDisplay].frame.size:NSSize(width:1440,height:900)}
     @Published var operation=false
     init(delegate:Delegate){self.delegate=delegate;draft=(try? Settings.read(configURL)) ?? settings}
-    var widgets:[Widget] {draft.widgets ?? []}
+    var widgets:[Widget] {draft.editableWidgets()}
+    private func materialize(){if draft.widgets==nil {draft.widgets=draft.editableWidgets()}}
+    func editWidget(_ item:Widget?=nil){
+        perform {
+            try commitArguments()
+            builder=WidgetBuilder(item:item,lock:lockSurface)
+        }
+    }
+    func accept(_ widget:Widget) {
+        materialize()
+        if let index=draft.widgets?.firstIndex(where:{$0.id==widget.id}) {
+            draft.widgets?[index]=widget
+        } else {draft.widgets?.append(widget)}
+        clearArgumentBuffers()
+        selection=widget.id
+        if widget.needsCommand {prepareArguments(widget)}
+        builder?.cancel();builder=nil
+        message="Draft updated. Apply to use it on your wallpaper."
+    }
     var selected:Widget? {widgets.first{$0.id==selection}}
     var dirty:Bool { canonical(draft) != canonicalFile(RuntimePaths.current.effective) }
     var statusText:String {
@@ -27,9 +47,31 @@ final class ManagementModel:ObservableObject {
     }
     private func canonical(_ value:Settings)->Data? {try? encodeConfig(value)}
     private func canonicalFile(_ url:URL)->Data? {(try? Settings.read(url)).flatMap{try? encodeConfig($0)}}
+    func refreshPreview() {
+        guard builder==nil,let canvas=canvas,canvas.window?.isVisible == true else{return}
+        if let items=draft.widgets,!items.contains(where:{$0.enabled && (lockSurface ? $0.lock:$0.desktop) && $0.kind != .text}) {return}
+        canvas.needsDisplay=true
+    }
+    func editorSnapshot(applied:Settings)->WidgetSnapshot? {
+        if applied.widgets != nil {return delegate?.widgetSnapshot}
+        var samples=[String:WidgetSample]()
+        for item in widgets where item.classicRole != nil {
+            if item.classicRole == .terminal,let raw=delegate?.lastRaw,let date=delegate?.frameData?.date,
+               item.approved && item.executable==applied.editableWidgets().first?.executable && item.arguments==applied.editableWidgets().first?.arguments && item.expandedDirectory==nil {
+                samples[item.id]=WidgetSample(date:date,text:raw,state:"Live",providerKey:item.providerKey)
+            }
+            if item.kind == .command,item.approved,item.executable==applied.desktop.panelExecutable,item.arguments==applied.desktop.panelArguments,item.expandedDirectory==nil,let current=delegate?.panelSample {
+                samples[item.id]=WidgetSample(date:current.date,text:current.text,state:current.state,providerKey:item.providerKey)
+            }
+            if item.kind == .docker,let docker=delegate?.dockerSnapshot {
+                samples[item.id]=WidgetSample(date:docker.date,text:"",state:docker.state,providerKey:item.providerKey,containers:docker.boxes)
+            }
+        }
+        return WidgetSnapshot(date:Date(),samples:samples,configuration:"draft")
+    }
     func startLayout(){clearArgumentBuffers();draft=Settings.starter();selection=draft.widgets?.first?.id;section="Editor";message="Starter layout loaded. Apply when ready. No extra tools required."}
     func resetPositions(){
-        guard var items=draft.widgets,!items.isEmpty else{return}
+        materialize();guard var items=draft.widgets,!items.isEmpty else{return}
         let columns=max(1,Int(ceil(sqrt(Double(items.count)*Double(previewSize.width/max(1,previewSize.height)))))),rows=max(1,Int(ceil(Double(items.count)/Double(columns))))
         let gap=0.02,width=(0.9-Double(columns-1)*gap)/Double(columns),height=((lockSurface ? 0.64:0.88)-Double(rows-1)*gap)/Double(rows)
         for index in items.indices {let f=LayoutRect(x:0.05+Double(index%columns)*(width+gap),y:(lockSurface ? 0.22:0.06)+Double(index/columns)*(height+gap),width:width,height:height).clamped();if lockSurface {items[index].lockFrame=f}else{items[index].frame=f}}
@@ -55,7 +97,7 @@ final class ManagementModel:ObservableObject {
             guard let data=text.data(using:.utf8),let args=try? JSONDecoder().decode([String].self,from:data) else {throw ConfigError("\(widget.name): arguments must be a JSON string array, for example [\"--version\"].")}
             values[id]=args
         }
-        for (id,args) in values {if let i=draft.widgets?.firstIndex(where:{$0.id==id}),draft.widgets![i].arguments != args {draft.widgets![i].arguments=args;draft.widgets![i].approved=false}}
+        for (id,args) in values {if let i=widgets.firstIndex(where:{$0.id==id}),widgets[i].arguments != args {materialize();draft.widgets![i].arguments=args;draft.widgets![i].approved=false}}
         argumentBuffers=[:]
         if let owner=argumentOwner,let widget=widgets.first(where:{$0.id==owner}) {argumentText=encodedArguments(widget.arguments)}
     }
@@ -65,30 +107,47 @@ final class ManagementModel:ObservableObject {
         return (argumentText.data(using:.utf8).flatMap{try? JSONDecoder().decode([String].self,from:$0)}) == nil ? "Use a JSON array of strings, such as [\"-l\", \"1\"].":nil
     }
     var dependencyMessage:String? {
-        guard let w=selected,w.enabled else{return nil}
-        if w.kind == .terminal,findExecutable("tmux")==nil {return "Install tmux to run this terminal widget. Other widget types work without it."}
-        if w.needsCommand && !FileManager.default.isExecutableFile(atPath:NSString(string:w.executable).expandingTildeInPath) {return "Executable not found. Choose an installed program or disable this widget."}
+        guard let w=selected else{return nil}
+        if w.kind == .terminal,findExecutable("tmux")==nil {return "Missing tmux. With Homebrew, run brew install tmux."}
+        if w.needsCommand && !FileManager.default.isExecutableFile(atPath:NSString(string:w.executable).expandingTildeInPath) {let name=URL(fileURLWithPath:w.executable).lastPathComponent
+            return ["btop","htop","fastfetch"].contains(name) ? "Check the executable path or run brew install "+name:"Executable not found. Choose an installed program or disable this widget."}
         return nil
     }
     func showGuide(){if let url=Bundle.main.url(forResource:"Quick Start",withExtension:"html") {NSWorkspace.shared.open(url)}else{message="Read docs/INSTALLATION.md in the source archive."}}
 
     func convert(){draft.widgets=draft.editableWidgets();selection=draft.widgets?.first?.id;message="Widget layout created. Classic remains available in Presets."}
-    func add(_ kind:WidgetKind){if draft.widgets==nil {convert()};let w=Widget.make(kind);draft.widgets?.append(w);selection=w.id;if w.needsCommand {prepareArguments(w)}}
-    func update(_ change:(inout Widget)->Void){guard let index=draft.widgets?.firstIndex(where:{$0.id==selection}) else{return};var w=draft.widgets![index];let key=w.providerKey,approved=w.approved,oldArgs=w.arguments;change(&w);if oldArgs != w.arguments {argumentBuffers[w.id]=encodedArguments(w.arguments);if argumentOwner==w.id {argumentText=encodedArguments(w.arguments)}};if key != w.providerKey && w.approved==approved {w.approved=false};draft.widgets![index]=w}
+    func add(_ kind:WidgetKind){if draft.widgets==nil {convert()};var w=Widget.make(kind);w.desktop = !lockSurface;w.lock=lockSurface;draft.widgets?.append(w);selection=w.id;if w.needsCommand {prepareArguments(w)}}
+    func update(_ change:(inout Widget)->Void){materialize();guard let index=draft.widgets?.firstIndex(where:{$0.id==selection}) else{return};var w=draft.widgets![index];let key=w.providerKey,approved=w.approved,oldArgs=w.arguments;change(&w);if oldArgs != w.arguments {argumentBuffers[w.id]=encodedArguments(w.arguments);if argumentOwner==w.id {argumentText=encodedArguments(w.arguments)}};if key != w.providerKey && w.approved==approved {w.approved=false};draft.widgets![index]=w}
     func binding<T>(_ key:WritableKeyPath<Widget,T>)->Binding<T> {Binding(get:{(self.selected ?? Widget())[keyPath:key]},set:{v in self.update{$0[keyPath:key]=v}})}
-    func remove(){if let id=selection {argumentBuffers.removeValue(forKey:id);if argumentOwner==id {argumentOwner=nil;argumentText="[]"}};draft.widgets?.removeAll{$0.id==selection};selection=draft.widgets?.first?.id}
-    func duplicate(){do{try commitArguments()}catch{message=String(describing:error);return};guard var w=selected else{return};w.id=UUID().uuidString;w.name+=" copy";w.frame.x+=0.02;w.frame=w.frame.clamped();draft.widgets?.append(w);selection=w.id}
-    func move(_ delta:Int){guard let i=widgets.firstIndex(where:{$0.id==selection}),widgets.indices.contains(i+delta) else{return};draft.widgets?.swapAt(i,i+delta)}
+    func remove(){materialize();if let id=selection {argumentBuffers.removeValue(forKey:id);if argumentOwner==id {argumentOwner=nil;argumentText="[]"}};draft.widgets?.removeAll{$0.id==selection};selection=draft.widgets?.first?.id}
+    func duplicate(){do{try commitArguments()}catch{message=String(describing:error);return};guard var w=selected else{return};materialize();w.id=UUID().uuidString;w.name=String(w.name.prefix(75))+" copy";if lockSurface {w.lockFrame.x+=0.02;w.lockFrame=w.lockFrame.clamped()} else {w.frame.x+=0.02;w.frame=w.frame.clamped()};draft.widgets?.append(w);selection=w.id}
+    func move(_ delta:Int){materialize();guard let i=widgets.firstIndex(where:{$0.id==selection}),widgets.indices.contains(i+delta) else{return};draft.widgets?.swapAt(i,i+delta)}
     func save(){perform {try commitArguments();try ConfigurationStore(paths:RuntimePaths.current).save(self.draft);self.message="Saved. Apply to update the wallpaper."}}
-    func apply(){perform {try commitArguments();let store=ConfigurationStore(paths:RuntimePaths.current);try store.save(self.draft);try store.apply(self.draft);self.delegate?.tick();self.message="Applied locally. Collector acknowledgement appears in Diagnostics."}}
-    func rollback(){perform {try ConfigurationStore(paths:RuntimePaths.current).rollback();self.draft=try Settings.read(RuntimePaths.current.effective);self.delegate?.tick();self.message="Previous applied configuration restored."}}
+    func apply(){perform {try commitArguments();try applyConfiguration(draft);message="Applied locally. Collector acknowledgement appears in Diagnostics."}}
+    private func applyConfiguration(_ value:Settings)throws {
+        let store=ConfigurationStore(paths:RuntimePaths.current)
+        try store.save(value)
+        try store.apply(value)
+        delegate?.tick()
+    }
+    func usePreset(_ value:Settings,title:String,applyNow:Bool){
+        perform {
+            try commitArguments()
+            try PresetLibrary().preserve(draft,before:value)
+            if applyNow {try applyConfiguration(value)}
+            clearArgumentBuffers()
+            draft=value;selection=value.editableWidgets().first(where:{$0.desktop && $0.enabled})?.id
+            lockSurface=false;section="Editor"
+            message=applyNow ? "\(title) applied. Previous layouts are in My Presets.":"Editing a copy of \(title). Apply when ready."
+        }
+    }
+    func rollback(){perform {try ConfigurationStore(paths:RuntimePaths.current).rollback();clearArgumentBuffers();selection=nil;self.draft=try Settings.read(RuntimePaths.current.effective);self.delegate?.tick();self.message="Previous applied configuration restored."}}
     func reset(){clearArgumentBuffers();draft=Settings.starter();selection=nil;message="Default settings loaded. Apply when ready."}
     func perform(_ action:()throws->Void) {do {try action()} catch {message="Could not complete action: "+String(describing:error)}}
     func chooseExecutable(){let panel=NSOpenPanel();panel.canChooseDirectories=false;panel.canChooseFiles=true;panel.message="Choose a trusted local executable. It runs as your user.";if panel.runModal() == .OK,let u=panel.url {update{$0.executable=u.path}}}
-    func approve(){do {try commitArguments()}catch{message=String(describing:error);return};guard let w=selected,w.needsCommand else{return};let alert=NSAlert();alert.messageText="Allow this local command?";alert.informativeText="\(w.executable)\nArguments: \(w.arguments)\n\nThis program runs as your user. Output may contain private information. Lock Screen visibility is a separate choice.";alert.addButton(withTitle:"Approve");alert.addButton(withTitle:"Cancel");if alert.runModal() == .alertFirstButtonReturn {update{$0.approved=true}}}
-    func importPreset(){let panel=NSOpenPanel();panel.allowedContentTypes=[.json];if panel.runModal() == .OK,let url=panel.url {perform {clearArgumentBuffers();draft=try Settings.read(url).sanitizedImport();selection=nil;message="Imported. Custom commands are disabled and require individual approval."}}}
+    func approve(){do {try commitArguments()}catch{message=String(describing:error);return};guard let w=selected,w.needsCommand else{return};let alert=NSAlert();alert.messageText="Allow this local command?";alert.informativeText="\(w.executable)\nArguments: \(w.arguments)\nWorking directory: \(w.expandedDirectory ?? "Default")\n\nThis program runs as your user. Output may contain private information. Lock Screen visibility is a separate choice.";alert.addButton(withTitle:"Approve");alert.addButton(withTitle:"Cancel");if alert.runModal() == .alertFirstButtonReturn {update{$0.approved=true}}}
+    func importPreset(){let panel=NSOpenPanel();panel.allowedContentTypes=[.json];if panel.runModal() == .OK,let url=panel.url {perform {let value=try Settings.read(url).sanitizedImport();usePreset(value,title:"imported layout (commands disabled)",applyNow:false)}}}
     func exportPreset(){do {try commitArguments()}catch{message=String(describing:error);return};let panel=NSSavePanel();panel.allowedContentTypes=[.json];panel.nameFieldStringValue="TerminalWall-preset.json";if panel.runModal() == .OK,let url=panel.url {perform{try encodeConfig(draft).write(to:url,options:.atomic);message="Preset exported. It may contain command paths and static text."}}}
-    func preset(_ name:String){guard let r=Bundle.main.resourceURL else{return};perform {clearArgumentBuffers();draft=try Settings.read(r.appendingPathComponent("Runtime/presets/\(name).json"));selection=nil;message="\(name.capitalized) loaded. Apply when ready."}}
     func diagnostics()->String {
         let dir=RuntimePaths.current.directory
         let health=readSnapshot(Health.self,at:dir.appendingPathComponent("health.json"))
@@ -175,9 +234,15 @@ struct ManagementRoot:View {
                 Text(model.statusText).fontWeight(.medium)
                 Text(model.message).font(.callout).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
                 Spacer()
+                if model.section == "Presets" {
+                    Text("Preview only · commands and Docker stay off").font(.caption).foregroundStyle(.secondary)
+                } else {
                 Button("Save",action:model.save).keyboardShortcut("s",modifiers:.command).help("Save your draft without changing the wallpaper (Command-S)")
                 Button("Apply",action:model.apply).keyboardShortcut(.return,modifiers:.command).buttonStyle(.borderedProminent).help("Save and hot reload the running wallpaper (Command-Return)")
+                }
             }.padding(12)
+        }.sheet(item:$model.builder,onDismiss:{model.builder?.cancel();model.builder=nil}) {builder in
+            AddWidgetView(model:model,builder:builder)
         }
     }
     func icon(_ s:String)->String {switch s {case "Welcome":return "sparkles";case "Editor":return "rectangle.3.group";case "Appearance":return "paintpalette";case "Presets":return "square.stack";case "General":return "gearshape";default:return "waveform.path.ecg"}}
@@ -186,8 +251,9 @@ struct ManagementRoot:View {
             VStack(alignment:.leading,spacing:22){
                 HStack(spacing:18){Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:88,height:88);VStack(alignment:.leading,spacing:6){Text("Your tools, always in view.").font(.largeTitle.bold());Text("TerminalWall \(ProductInfo.version)").foregroundStyle(.secondary)}}
                 Text("Turn your desktop into a live workspace. Arrange clocks, notes, metrics, terminal programs and command output using native macOS widgets.").font(.title3)
-                HStack{Button("Start with a Layout",action:model.startLayout).buttonStyle(.borderedProminent);Button("Start Empty",action:model.emptyLayout);Button("Setup Guide",action:model.showGuide)}
+                HStack{Button("Browse Presets"){model.section="Presets"}.buttonStyle(.borderedProminent);Button("Start with a Layout",action:model.startLayout);Button("Start Empty",action:model.emptyLayout);Button("Setup Guide",action:model.showGuide)}
                 Divider()
+                Label("Close this window to keep the wallpaper running. Use the terminal icon in the menu bar to reopen the editor or quit.",systemImage:"menubar.rectangle").foregroundStyle(.secondary)
                 Label("1. Add a widget",systemImage:"plus.rectangle").font(.headline)
                 Text("Clock, date, text and system metrics work immediately. Add btop, htop, fastfetch, Docker or a local script when you need them.").foregroundStyle(.secondary)
                 Label("2. Make it yours",systemImage:"slider.horizontal.3").font(.headline)
@@ -212,19 +278,14 @@ struct ManagementRoot:View {
                 HStack {Text("Preview display").foregroundStyle(.secondary);Picker("Display",selection:$model.previewDisplay){ForEach(Array(NSScreen.screens.enumerated()),id:\.offset){index,screen in Text(screen.localizedName).tag(index)}}.labelsHidden()}
                 WallpaperEditor(model:model).aspectRatio(model.previewSize.width/model.previewSize.height,contentMode:.fit).background(Color.black).border(Color.secondary.opacity(0.3)).accessibilityLabel("Wallpaper preview. Select a widget and drag to move. Drag the bottom right handle to resize.")
                 if model.lockSurface {Text("Reserved system clock and authentication areas are shaded. Native authentication remains controlled by macOS.").font(.caption).foregroundStyle(.secondary)}
-                if model.draft.widgets==nil {
-                    Text("Classic layout").font(.headline)
-                    Text("The original terminal, Docker panel and clock use the Classic renderer. Create an editable widget layout to position items independently.").foregroundStyle(.secondary)
-                    Button("Create Editable Layout",action:model.convert)
-                } else {
-                    HStack {
-                        Menu("Add Widget"){ForEach(WidgetKind.allCases,id:\.self){kind in Button{model.add(kind)}label:{Label(kind.title,systemImage:kind.symbol)}}}.help("Add a built-in widget or a local executable")
-                        Spacer();Button("Duplicate",action:model.duplicate).disabled(model.selected==nil);Button("Remove",action:model.remove).disabled(model.selected==nil)
-                    }
-                    if model.widgets.isEmpty {VStack(spacing:8){Image(systemName:"rectangle.badge.plus").font(.title2);Text("Your layout is empty").font(.headline);Text("Add a widget to begin. No terminal tools are required for clocks, text or metrics.").foregroundStyle(.secondary);Button("Add a Clock"){model.add(.clock)}}.frame(maxWidth:.infinity).padding(16)}
+                HStack {
+                    Button {model.editWidget()} label:{Label("Add Widget",systemImage:"plus")}.buttonStyle(.borderedProminent)
+                    Spacer()
+                    Button("Duplicate",action:model.duplicate).disabled(model.selected==nil)
+                    Button("Remove",action:model.remove).disabled(model.selected==nil)
+                }
                     List(selection:$model.selection){ForEach(model.widgets){w in HStack{Image(systemName:w.enabled ? "checkmark.circle":"circle");Text(w.name);Spacer();Text(w.kind.title).font(.caption).foregroundStyle(.secondary)}.tag(w.id)}}.frame(minHeight:100,maxHeight:180)
                     HStack {Button("Move Back"){model.move(-1)};Button("Move Forward"){model.move(1)};Spacer();Button("Reset Positions",action:model.resetPositions).help("Arrange widgets on the active surface without changing their content or the other surface")}
-                }
                 Spacer(minLength:0)
             }.padding(16).frame(minWidth:400)
             if model.selected != nil {WidgetInspector(model:model).frame(minWidth:270,idealWidth:300,maxWidth:340)} else {VStack(spacing:12){Image(systemName:"slider.horizontal.3").font(.largeTitle);Text("Select a widget").font(.headline);Text("Choose an item in the preview or widget list to edit its content, appearance and visibility.").multilineTextAlignment(.center).foregroundStyle(.secondary)}.padding(24).frame(width:260)}
@@ -240,12 +301,7 @@ struct ManagementRoot:View {
             }
         }.formStyle(.grouped)
     }
-    var presets:some View {
-        VStack(alignment:.leading,spacing:16){Text("Presets").font(.title2);Text("Starter needs no external tools. The other built-in presets keep the original Classic rendering. Imported commands require approval before execution.").foregroundStyle(.secondary)
-            ForEach(["starter","classic","amber","wide","minimal","privacy","blank"],id:\.self){name in Button(name.capitalized){model.preset(name)}.frame(maxWidth:.infinity,alignment:.leading)}
-            Divider();HStack{Button("Import Preset…",action:model.importPreset);Button("Export Custom Preset…",action:model.exportPreset)};Spacer()
-        }.padding(24)
-    }
+    var presets:some View {PresetGallery(model:model)}
     var general:some View {
         Form {
             Section("Runtime") {Text("TerminalWall \(ProductInfo.version)");Text("One local collector supplies every display and the Screen Saver. Changes apply without restarting the desktop.");Button("Setup Guide",action:model.showGuide);Button("Open Configuration Folder"){NSWorkspace.shared.open(RuntimePaths.current.directory)};Button("Reset Settings",action:model.reset);Button("Roll Back Applied Settings",action:model.rollback)}
@@ -273,7 +329,7 @@ struct ColorSetting:View {
 }
 struct WidgetInspector:View {
     @ObservedObject var model:ManagementModel
-    
+
     var body:some View {
         ScrollView {
             if let w=model.selected {
@@ -288,21 +344,24 @@ struct WidgetInspector:View {
                     }
                     Section("Content") {
                         if w.kind == .text {TextEditor(text:model.binding(\.text)).frame(height:90)}
-                        if [.clock,.date].contains(w.kind) {TextField("Date format",text:model.binding(\.format))}
-                        if w.needsCommand {
-                            TextField("Executable",text:model.binding(\.executable));Button("Choose Executable…",action:model.chooseExecutable)
-                            TextField("Arguments as JSON array",text:$model.argumentText).onSubmit {model.perform{try model.commitArguments();model.message="Arguments updated. Review command approval."}}.help("Each JSON string is passed as one literal argument; shell syntax is not expanded.")
-                            if let error=model.argumentError {Label(error,systemImage:"exclamationmark.triangle").font(.caption).foregroundStyle(.red)}
-                            if let hint=model.dependencyMessage {Label(hint,systemImage:"info.circle").font(.caption).foregroundStyle(.secondary)}
-                            Text("Arguments are checked when you approve, save or apply. Programs run locally as your user; no implicit shell.").font(.caption).foregroundStyle(.secondary)
-                            Button(w.approved ? "Command Approved":"Review and Approve Command…",action:model.approve)
-                            number("Timeout (seconds)",\.timeoutSeconds)
-                            TextField("Output limit (bytes)",value:model.binding(\.outputLimit),format:.number)
-                            if w.kind == .terminal {TextField("Columns",value:model.binding(\.columns),format:.number);TextField("Rows",value:model.binding(\.rows),format:.number);Text("A live PTY hosts this TUI. Send input here after applying.").font(.caption)
-                                TextField("Literal input",text:$model.terminalInput).onSubmit{model.sendTerminal()}
-                                HStack{Button("Send Text"){model.sendTerminal()};Button("Enter"){model.sendTerminal("Enter")};Button("Escape"){model.sendTerminal("Escape")}}}
+                        if [.clock,.date].contains(w.kind) {
+                            let graphic:WidgetPresentation = w.kind == .clock ? .dial:.month
+                            Toggle(w.kind == .clock ? "Analogue dial":"Month calendar",isOn:Binding(get:{w.presentation == graphic},set:{on in model.update{$0.presentation=on ? graphic:.adaptive}}))
+                            if w.presentation != graphic {TextField("Date format",text:model.binding(\.format))}
                         }
-                        number("Refresh (seconds)",\.refreshSeconds)
+                        if w.needsCommand {
+                            Button("Edit & Test Command…"){model.editWidget(w)}
+                            Text(w.executable).lineLimit(2).textSelection(.enabled)
+                            if let hint=model.dependencyMessage {Text(hint).foregroundStyle(.secondary)}
+                            if !w.approved {Button("Review and Approve…",action:model.approve)}
+                            if w.kind == .terminal && w.approved {
+                                TextField("Terminal input",text:$model.terminalInput).onSubmit{model.sendTerminal()}
+                                HStack{Button("Send"){model.sendTerminal()};Button("Enter"){model.sendTerminal("Enter")};Button("Escape"){model.sendTerminal("Escape")}}
+                            }
+                        }
+                        if ![WidgetKind.clock,.date,.text].contains(w.kind) {
+                            number("Refresh (seconds)",\.refreshSeconds)
+                        }
                     }
                 }.formStyle(.grouped).onAppear{loadArguments(w)}.onChange(of:w.id){_,_ in loadArguments(w)}
             }
@@ -314,11 +373,13 @@ struct WidgetInspector:View {
 }
 struct WallpaperEditor:NSViewRepresentable {
     @ObservedObject var model:ManagementModel
-    func makeNSView(context:Context)->EditorSurface {let v=EditorSurface();v.model=model;return v}
+    func makeNSView(context:Context)->EditorSurface {let v=EditorSurface();v.model=model;model.canvas=v;return v}
     func updateNSView(_ nsView:EditorSurface,context:Context){nsView.model=model;if let w=model.selected {let f=model.lockSurface ? w.lockFrame:w.frame;nsView.setAccessibilityValue("\(w.name): X \(f.x), Y \(f.y), width \(f.width), height \(f.height)")};nsView.needsDisplay=true}
 }
 final class EditorSurface:NSView {
     weak var model:ManagementModel?
+    private var measured=[String:NSRect]()
+    private var resizeScale=NSSize(width:1,height:1)
     var initialPoint=NSPoint.zero,initialFrame=LayoutRect(),resizing=false
     override var isFlipped:Bool {true}
     override var acceptsFirstResponder:Bool {true}
@@ -331,24 +392,39 @@ final class EditorSurface:NSView {
         settings=model.draft
         defer{settings=old}
         let size=model.previewSize
-        if model.draft.widgets != nil {let v=WidgetWallpaperView(frame:NSRect(origin:.zero,size:size));v.configuration=model.draft;v.snapshot=model.delegate?.widgetSnapshot;v.lockSurface=model.lockSurface;preview=v}
+        let snapshot=model.draft.widgets==nil ? nil:model.editorSnapshot(applied:old)
+        if model.draft.widgets != nil {let v=WidgetWallpaperView(frame:NSRect(origin:.zero,size:size));v.configuration=model.draft;v.snapshot=snapshot;v.lockSurface=model.lockSurface;preview=v}
         else if model.lockSurface {
             let v=MonitorView(frame:NSRect(origin:.zero,size:size));v.frameData=model.delegate?.frameData;v.fresh=v.frameData.map{SnapshotFreshness.isFresh($0.date,interval:model.draft.terminal.refreshSeconds)} ?? false
             let d=model.delegate?.dockerSnapshot;v.boxes=d?.boxes ?? [];v.dockerState=d?.state ?? "Waiting for collector";v.dockerUpdated=d?.date;preview=v
         } else {let v=DesktopView(frame:NSRect(origin:.zero,size:size));model.delegate?.populate(v);preview=v}
-        if let rep=preview.bitmapImageRepForCachingDisplay(in:preview.bounds) {preview.cacheDisplay(in:preview.bounds,to:rep);let image=NSImage(size:size);image.addRepresentation(rep);image.draw(in:bounds)}
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current?.cgContext.scaleBy(x:bounds.width/size.width,y:bounds.height/size.height)
+        preview.draw(preview.bounds)
+        NSGraphicsContext.restoreGraphicsState()
+        measured.removeAll(keepingCapacity:true)
+        for w in model.widgets {
+            guard let role=w.classicRole,w.presentation != .dial else{continue}
+            let raw=(preview as? WidgetWallpaperView)?.resolved[w.id] ?? (preview as? DesktopView)?.regions[role] ?? (preview as? MonitorView)?.regions[role]
+            if let r=raw {
+                let sx=bounds.width/size.width,sy=bounds.height/size.height
+                measured[w.id]=NSRect(x:r.minX*sx,y:r.minY*sy,width:r.width*sx,height:r.height*sy)
+            }
+        }
         if model.lockSurface {NSColor.black.withAlphaComponent(0.5).setFill();NSRect(x:0,y:0,width:bounds.width,height:bounds.height*0.2).fill();NSRect(x:0,y:bounds.height*0.88,width:bounds.width,height:bounds.height*0.12).fill()}
-        if let w=model.selected {let r=rect(model.lockSurface ? w.lockFrame:w.frame);NSColor.controlAccentColor.setStroke();let path=NSBezierPath(rect:r);path.lineWidth=2;path.stroke();NSColor.controlAccentColor.setFill();NSRect(x:r.maxX-8,y:r.maxY-8,width:8,height:8).fill()}
+        if let w=model.selected,w.enabled,(model.lockSurface ? w.lock:w.desktop) {let r=measured[w.id] ?? rect(model.lockSurface ? w.lockFrame:w.frame);NSColor.controlAccentColor.setStroke();let path=NSBezierPath(rect:r);path.lineWidth=2;path.stroke();NSColor.controlAccentColor.setFill();NSRect(x:r.maxX-8,y:r.maxY-8,width:8,height:8).fill()}
     }
     func rect(_ f:LayoutRect)->NSRect {NSRect(x:bounds.width*f.x,y:bounds.height*f.y,width:bounds.width*f.width,height:bounds.height*f.height)}
     override func mouseDown(with event:NSEvent){
         guard let model=model else{return};window?.makeFirstResponder(self);initialPoint=convert(event.locationInWindow,from:nil)
-        if let w=model.widgets.reversed().filter({$0.enabled && (model.lockSurface ? $0.lock:$0.desktop)}).first(where:{rect(model.lockSurface ? $0.lockFrame:$0.frame).contains(initialPoint)}) {model.selection=w.id;initialFrame=model.lockSurface ? w.lockFrame:w.frame;let r=rect(initialFrame);resizing=initialPoint.x>r.maxX-14 && initialPoint.y>r.maxY-14}
+        if let w=model.widgets.reversed().filter({$0.enabled && (model.lockSurface ? $0.lock:$0.desktop)}).first(where:{(measured[$0.id] ?? rect(model.lockSurface ? $0.lockFrame:$0.frame)).contains(initialPoint)}) {model.selection=w.id;initialFrame=model.lockSurface ? w.lockFrame:w.frame;let r=measured[w.id] ?? rect(initialFrame)
+            resizeScale=NSSize(width:rect(initialFrame).width/max(1,r.width),height:rect(initialFrame).height/max(1,r.height))
+            resizing=initialPoint.x>r.maxX-14 && initialPoint.y>r.maxY-14}
         else {model.selection=nil}
     }
     override func mouseDragged(with event:NSEvent){
         guard let model=model,model.selected != nil,bounds.width>0,bounds.height>0 else{return};let point=convert(event.locationInWindow,from:nil),dx=(point.x-initialPoint.x)/bounds.width,dy=(point.y-initialPoint.y)/bounds.height
-        var f=initialFrame;if resizing {f.width+=dx;f.height+=dy}else{f.x+=dx;f.y+=dy};f=f.clamped();model.update{if model.lockSurface {$0.lockFrame=f}else{$0.frame=f}}
+        var f=initialFrame;if resizing {f.width+=dx*resizeScale.width;f.height+=dy*resizeScale.height}else{f.x+=dx;f.y+=dy};f=f.clamped();model.update{if model.lockSurface {$0.lockFrame=f}else{$0.frame=f}}
     }
     override func keyDown(with event:NSEvent){
         guard let model=model,model.selected != nil else{super.keyDown(with:event);return}

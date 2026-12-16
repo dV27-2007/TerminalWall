@@ -1,5 +1,10 @@
 import pathlib,subprocess,json,time,os,signal
 import sys,tempfile
+if not os.environ.get("TW_RUN"):
+ guard=pathlib.Path(__file__).with_name("test-guard.py")
+ os.execv(sys.executable,[sys.executable,str(guard),"run","80","performance",sys.executable,*sys.argv])
+def stop_test(*_):raise InterruptedError("Performance test interrupted")
+for sig in (signal.SIGTERM,signal.SIGHUP,signal.SIGINT):signal.signal(sig,stop_test)
 src=pathlib.Path(__file__).resolve().parents[1];build=pathlib.Path(sys.argv[1]).resolve();output=pathlib.Path(sys.argv[2]).resolve()
 container=tempfile.TemporaryDirectory(prefix='tw-performance-');base=pathlib.Path(container.name);runtime=base/'runtime';runtime.mkdir(mode=0o700)
 config=json.loads((src/'Config/presets/classic.json').read_text())
@@ -19,7 +24,10 @@ def collect_target():
  rows=table();collector=next((r for r in rows if r['ppid']==p.pid and r['name']=='collector'),None)
  # tmux daemonizes; identify its own socket through exact namespace argument, then include descendants.
  session=runtime/'tui-classic';h=14695981039346656037
- for b in str(session).encode():h=((h^b)*1099511628211)&((1<<64)-1)
+ # Match Foundation standardizedFileURL on the Darwin /tmp symlink.
+ namespace=str(session)
+ if namespace.startswith('/private/tmp/'):namespace=namespace[len('/private'):]
+ for b in namespace.encode():h=((h^b)*1099511628211)&((1<<64)-1)
  sock=f'/private/tmp/tw-{os.getuid()}-{h:x}/s'
  cmds=subprocess.check_output(['/bin/ps','-ax','-o','pid=,command='],text=True)
  server_ids=set()
@@ -33,6 +41,7 @@ def collect_target():
 report={'interval_seconds':20,'configuration':'Classic, terminal=1s, Docker=20s; background management window closed','measurements':{}}
 try:
  time.sleep(5)
+ assert p.poll() is None, 'Background app did not launch'
  start=collect_target();t=time.monotonic();time.sleep(20);end=collect_target();elapsed=time.monotonic()-t
  for pid,after in end.items():
   before=start.get(pid)
@@ -41,6 +50,8 @@ try:
    if label in report['measurements']:label+='-helper'
    report['measurements'][label]={'mean_cpu_percent_one_core':round(100*(after['cpu_seconds']-before['cpu_seconds'])/elapsed,3),'rss_mib':round(after['rss_kib']/1024,2),'cpu_percent_ps_snapshot':after['cpu_percent_snapshot']}
  report['measured_interval_seconds']=round(elapsed,3)
+ assert {'TerminalWall','collector','tmux','btop'} <= report['measurements'].keys(), 'Incomplete active measurement'
+ assert sum(r['name']=='collector' for r in end.values())==1
  # Empty layout stops expensive providers and still keeps the clock-independent runtime responsive.
  config['widgets']=[];tmp=runtime/'.new';tmp.write_text(json.dumps(config));os.replace(tmp,runtime/'applied.json')
  time.sleep(4);start=collect_target();t=time.monotonic();time.sleep(15);end=collect_target();elapsed=time.monotonic()-t
@@ -49,11 +60,12 @@ try:
   before=start.get(pid)
   if before:report['empty_layout']['processes'][after['name']]={'mean_cpu_percent_one_core':round(100*(after['cpu_seconds']-before['cpu_seconds'])/elapsed,3),'rss_mib':round(after['rss_kib']/1024,2)}
  assert not any(r['name'] in ['tmux','btop'] for r in end.values()),'Empty layout left a terminal provider running'
+ assert {'TerminalWall','collector'} <= report['empty_layout']['processes'].keys()
  report['empty_layout_provider_cleanup_verified']=True
  report['energy_measurement']='Not measured; no battery/energy claim'
 finally:
- p.terminate()
+ if p.poll() is None:p.terminate()
  try:p.wait(timeout=10)
  except subprocess.TimeoutExpired:p.kill();p.wait()
- log.close()
-output.parent.mkdir(parents=True,exist_ok=True);output.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));container.cleanup()
+ log.close();container.cleanup()
+output.parent.mkdir(parents=True,exist_ok=True);output.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
